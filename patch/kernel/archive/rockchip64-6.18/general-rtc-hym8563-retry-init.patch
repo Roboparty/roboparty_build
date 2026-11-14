@@ -1,7 +1,17 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoboParty <dev@roboparty.com>
+Date: Thu, 03 Sep 2026 16:13:46 +0800
 Subject: rtc: hym8563: retry initialization
 
---- a/drivers/rtc/rtc-hym8563.c	2026-09-03 16:12:54.874378103 +0800
-+++ b/drivers/rtc/rtc-hym8563.c	2026-09-03 16:13:46.544660110 +0800
+Retry HYM8563 initialization on I2C failures. The RTC can NAK during
+early boot; retry up to 10 times before failing.
+
+Signed-off-by: RoboParty <dev@roboparty.com>
+Signed-off-by: wentywenty <2321901849@qq.com>
+---
+diff --git a/drivers/rtc/rtc-hym8563.c b/drivers/rtc/rtc-hym8563.c
+--- a/drivers/rtc/rtc-hym8563.c
++++ b/drivers/rtc/rtc-hym8563.c
 @@ -14,6 +14,7 @@
  #include <linux/i2c.h>
  #include <linux/bcd.h>

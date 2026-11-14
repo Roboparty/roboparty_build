@@ -1,0 +1,36 @@
+From: wentywenty <2321901849@qq.com>
+Date: Sat, 14 Nov 2026 00:21:52 +0800
+Subject: [PATCH] gasket: adapt to Linux 6.18
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Linux 6.18 removed no_llseek. It also changed MODULE_IMPORT_NS() to
+take a string literal. Keep the out-of-tree gasket driver building.
+
+SPDX-License-Identifier: GPL-2.0-only
+Signed-off-by: wentywenty <2321901849@qq.com>
+---
+--- a/src/gasket_core.c
++++ b/src/gasket_core.c
+@@ -1373,7 +1373,7 @@ static long gasket_ioctl(struct file *filp, uint cmd, ulong arg)
+ /* File operations for all Gasket devices. */
+ static const struct file_operations gasket_file_ops = {
+ 	.owner = THIS_MODULE,
+-	.llseek = no_llseek,
++	.llseek = noop_llseek,
+ 	.mmap = gasket_mmap,
+ 	.open = gasket_open,
+ 	.release = gasket_release,
+--- a/src/gasket_page_table.c
++++ b/src/gasket_page_table.c
+@@ -54,7 +54,7 @@
+ #include <linux/vmalloc.h>
+ 
+ #if __has_include(<linux/dma-buf.h>)
+-MODULE_IMPORT_NS(DMA_BUF);
++MODULE_IMPORT_NS("DMA_BUF");
+ #endif
+ 
+ #include "gasket_constants.h"
+656

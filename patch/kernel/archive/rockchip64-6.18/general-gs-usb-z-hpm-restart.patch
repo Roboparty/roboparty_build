@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: RoboParty <dev@roboparty.com>
+Date: Sat, 14 Nov 2026 00:50:00 +0800
 Subject: [PATCH] can: gs_usb: opt in to HPM channel bus-off restart
 
 Provide CAN_MODE_START and bus-off notification for the roboto_usb4can
@@ -28,7 +30,9 @@ This does not recover USB disconnects or identify stale ordinary
 RX/error frames. Hardware bus-off fault injection is not validated.
 
 Signed-off-by: RoboParty <dev@roboparty.com>
+Signed-off-by: wentywenty <2321901849@qq.com>
 ---
+diff --git a/drivers/net/can/usb/gs_usb.c b/drivers/net/can/usb/gs_usb.c
 --- a/drivers/net/can/usb/gs_usb.c
 +++ b/drivers/net/can/usb/gs_usb.c
 @@ -12,8 +12,10 @@

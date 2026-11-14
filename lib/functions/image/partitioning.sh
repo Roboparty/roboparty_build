@@ -252,7 +252,7 @@ function prepare_partitions() {
 						exit_with_error "Missing 'PARTITION_TYPE_UUID_ROOT' variable while partitioning the root filesystem!"
 					fi
 					# No 'size' argument means "expand as much as possible"
-					echo "$rootpart : name=\"rootfs\", start=${next}MiB, type=${type}"
+					echo "$rootpart : name=\"${ROOTPART_NAME:-rootfs}\", start=${next}MiB, type=${type}"
 				fi
 			}
 		)
