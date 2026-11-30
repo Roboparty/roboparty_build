@@ -36,6 +36,22 @@ function post_customize_image__install_roboparty() {
 	chroot_sdcard_apt_get_update
 	# chroot_sdcard_apt_get upgrade
 	chroot_sdcard_apt_get_install roboparty-all robopi-tui
+	# Prefer the prebuilt deploy bundle. It ships the colcon install tree and
+	# src/, so the image needs no colcon build. Fall back to the source build
+	# when the deb is not published yet.
+	local deploy_deb="${ROBOPARTY_DEPLOY_DEB:-}"
+	if [[ -n "${deploy_deb}" ]]; then
+		[[ -f "${deploy_deb}" ]] ||
+			exit_with_error "RoboParty deploy deb missing" "${deploy_deb}"
+		install -m 0644 "${deploy_deb}" "${SDCARD}/tmp/roboparty-deploy.deb"
+		chroot_sdcard_apt_get --no-install-recommends install /tmp/roboparty-deploy.deb
+		rm -f "${SDCARD}/tmp/roboparty-deploy.deb"
+	elif chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
+		chroot_sdcard_apt_get_install roboparty-deploy
+	else
+		display_alert "RoboParty deploy" \
+			"roboparty-deploy not in APT yet; using source build fallback" "wrn"
+	fi
 	# robopi-tui only Recommends adbd and adb, and this build runs with
 	# --no-install-recommends. Install the ADB daemon and client explicitly.
 	chroot_sdcard_apt_get_install adbd adb
@@ -50,6 +66,67 @@ function post_customize_image__install_roboparty() {
 		else
 			display_alert "RoboParty APT" \
 				"robopi2 suite not published; skipping robopi-addon" "wrn"
+		fi
+	fi
+	if [[ "${BOARD}" == "jetson-orin-nx" ]]; then
+		if [[ "${roboparty_board_repo}" == "yes" ]]; then
+			# NVIDIA L4T runtime/GPU libraries from the robopi4 suite. The
+			# firmware deb is repacked upstream: it drops the rtl8852cu_*
+			# files owned by armbian-firmware.
+			# roboparty-nvi pulls the L4T runtime and gpu-burn from the
+			# robopi4 suite. Install init first: its postinst only writes
+			# BSP defaults when the BSP marker exists, so it is a no-op.
+			chroot_sdcard_apt_get_install nvidia-l4t-init
+			# nvidia-l4t-core's preinst reads /proc/device-tree/compatible
+			# and aborts on an x86 build host. The BSP marker makes it skip
+			# that platform check.
+			local nvi_marker="${SDCARD}/opt/nvidia/l4t-packages/.nv-l4t-disable-boot-fw-update-in-preinstall"
+			install -d -m 0755 "$(dirname "${nvi_marker}")"
+			touch "${nvi_marker}"
+			local nvi_deb
+			nvi_deb="$(find "${SRC}/../../deb/roboparty_nvi/ci-debs" -maxdepth 1 \
+				-name 'roboparty-nvi_*_arm64.deb' -print -quit 2>/dev/null || true)"
+			if [[ -n "${nvi_deb}" && -f "${nvi_deb}" ]]; then
+				# Local artifact for builds that run before the meta is
+				# published. Install its dependencies from the robopi4 suite.
+				chroot_sdcard_apt_get_install \
+					nvidia-l4t-core nvidia-l4t-cuda \
+					nvidia-l4t-cuda-nvgpu nvidia-l4t-cuda-utils \
+					nvidia-l4t-firmware nvidia-l4t-nvml nvidia-l4t-tools
+				install -m 0644 "${nvi_deb}" "${SDCARD}/tmp/roboparty-nvi.deb"
+				chroot_sdcard dpkg -i /tmp/roboparty-nvi.deb
+				rm -f "${SDCARD}/tmp/roboparty-nvi.deb"
+			else
+				chroot_sdcard_apt_get_install roboparty-nvi
+			fi
+			rm -f "${nvi_marker}"
+
+			# NVIDIA Jetson repo for the CUDA toolkit and TensorRT.
+			curl -fsSL "https://repo.download.nvidia.com/jetson/jetson-ota-public.asc" |
+				gpg --batch --dearmor --yes -o "${SDCARD}/usr/share/keyrings/nvidia-jetson.gpg"
+			chmod 644 "${SDCARD}/usr/share/keyrings/nvidia-jetson.gpg"
+			cat > "${SDCARD}/etc/apt/sources.list.d/nvidia-jetson.list" <<- EOF
+				deb [signed-by=/usr/share/keyrings/nvidia-jetson.gpg] https://repo.download.nvidia.com/jetson/common r39.2 main
+			EOF
+			chroot_sdcard_apt_get_update
+			chroot_sdcard_apt_get_install \
+				cuda-toolkit-13-2 nvidia-tensorrt \
+				python3-libnvinfer libnvinfer-bin \
+				python3-pip python3-numpy
+
+			# jtop can read the Jetson power/thermal data.
+			chroot_sdcard python3 -m pip install --break-system-packages jetson-stats
+
+			# Keep USB gs_usb on can0/can1. Native mttcan is test-only:
+			# select the gpu-can DTB and run "sudo modprobe mttcan".
+			install -d -m 0755 "${SDCARD}/etc/modprobe.d"
+			printf '%s\n' 'blacklist mttcan' \
+				> "${SDCARD}/etc/modprobe.d/roboparty-mttcan.conf"
+
+			# roboparty-opencv 暂不加入镜像（也不进 APT 软件源）。
+		else
+			display_alert "RoboParty APT" \
+				"robopi4 suite not published; skipping nvidia-l4t" "wrn"
 		fi
 	fi
 	if [[ "${BOARD}" == "rdk-x5" ]] && [[ "${roboparty_board_repo}" == "yes" ]]; then
@@ -146,8 +223,17 @@ function roboparty_build_deploy() {
 }
 
 # Build the upstream deployment workspace in the target rootfs.
-function post_customize_image__clone_roboparty_deploy() {
+function post_customize_image__600_clone_roboparty_deploy() {
 	[[ "${BUILD_ROS2}" == "yes" ]] || return 0
+
+	# The deb already ships the prebuilt workspace (manifest.json). Skip the
+	# source build in that case. Runs after install_roboparty (500) so the
+	# deploy deb can be installed from APT first.
+	if [[ -f "${SDCARD}/home/robo/roboparty_deploy/manifest.json" ]]; then
+		display_alert "RoboParty deploy" \
+			"prebuilt roboparty-deploy installed; skipping source build" "info"
+		return 0
+	fi
 
 	local repo_url="https://github.com/Roboparty/roboparty_deploy"
 	local repo_dirname="roboparty_deploy"
@@ -287,5 +373,44 @@ function post_family_tweaks_bsp__roboparty_product_template() {
 		  "sku": "",
 		  "dof": 0
 		}
+	EOF
+}
+
+# Install the RoboParty XFCE wallpaper for newly-created users on every
+# RoboParty desktop image (the per-board hook used to live in robopi2.conf).
+function post_family_tweaks__roboparty_xfce_wallpaper() {
+	if [[ "${BUILD_DESKTOP}" != "yes" || "${DESKTOP_ENVIRONMENT}" != "xfce" ]]; then
+		return 0
+	fi
+
+	display_alert "${BOARD}" "Configuring XFCE wallpaper" "info"
+
+	local wallpaper_src="${SRC}/packages/bsp/robopi2/robopi-default.png"
+	local wallpaper_dst="${SDCARD}/usr/share/backgrounds/roboparty/robopi-default.png"
+	local xfce_config="${SDCARD}/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+
+	if [[ ! -f "${wallpaper_src}" ]]; then
+		display_alert "${BOARD}" "Wallpaper not found: ${wallpaper_src}" "wrn"
+		return 0
+	fi
+
+	mkdir -p "$(dirname "${wallpaper_dst}")" "$(dirname "${xfce_config}")"
+	cp -f "${wallpaper_src}" "${wallpaper_dst}"
+
+	cat > "${xfce_config}" <<- 'EOF'
+		<?xml version="1.0" encoding="UTF-8"?>
+		<channel name="xfce4-desktop" version="1.0">
+		  <property name="backdrop" type="empty">
+		    <property name="screen0" type="empty">
+		      <property name="monitor0" type="empty">
+		        <property name="workspace0" type="empty">
+		          <property name="last-image" type="string" value="/usr/share/backgrounds/roboparty/robopi-default.png"/>
+		          <property name="image-style" type="int" value="5"/>
+		          <property name="image-show" type="int" value="0"/>
+		        </property>
+		      </property>
+		    </property>
+		  </property>
+		</channel>
 	EOF
 }
