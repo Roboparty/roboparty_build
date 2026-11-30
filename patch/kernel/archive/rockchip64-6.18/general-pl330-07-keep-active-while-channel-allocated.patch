@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoboParty <2321901849@qq.com>
+Date: Fri, 20 Nov 2026 00:00:00 +0800
+Subject: dmaengine: pl330: keep the DMAC active while a channel is allocated
+
+On RK3588 the BMS UART (ttyS3) uses PL330 DMA for RX. The controller
+autosuspends 20 ms after the last runtime-PM put. A burst that arrives
+after that window needs a resume before the RX transfer can start.
+The serial IRQ thread then blocks long enough to delay the USB-CAN and
+IMU IRQs on CPU0; the policy sees no motor feedback for about 100 ms and
+deinitializes the robot.
+
+Hold a runtime-PM reference for the lifetime of each allocated DMA
+channel. The 8250 driver keeps the UART RX channel allocated while the
+port is open, so the BMS link no longer pays a suspend/resume transition
+per burst. Other DMA clients are unaffected once they release their
+channels.
+
+---
+ drivers/dma/pl330.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/dma/pl330.c b/drivers/dma/pl330.c
+--- a/drivers/dma/pl330.c
++++ b/drivers/dma/pl330.c
+@@ -2338,6 +2338,13 @@ static int pl330_alloc_chan_resources(struct dma_chan *chan)
+ 	struct pl330_dmac *pl330 = pch->dmac;
+ 	unsigned long flags;
+ 
++	/*
++	 * Keep the DMAC runtime-active for the lifetime of the channel.
++	 * Otherwise the 8250 UART RX channel can resume the DMAC on every
++	 * burst, delaying the serial IRQ thread and the CAN/IMU IRQs.
++	 */
++	pm_runtime_get_sync(pl330->ddma.dev);
++
+ 	spin_lock_irqsave(&pl330->lock, flags);
+ 
+ 	dma_cookie_init(chan);
+@@ -2345,6 +2352,7 @@ static int pl330_alloc_chan_resources(struct dma_chan *chan)
+ 	pch->thread = pl330_request_channel(pl330);
+ 	if (!pch->thread) {
+ 		spin_unlock_irqrestore(&pl330->lock, flags);
++		pm_runtime_put_autosuspend(pl330->ddma.dev);
+ 		return -ENOMEM;
+ 	}
+ 
+@@ -2545,6 +2553,9 @@ static void pl330_free_chan_resources(struct dma_chan *chan)
+ 	pm_runtime_mark_last_busy(pch->dmac->ddma.dev);
+ 	pm_runtime_put_autosuspend(pch->dmac->ddma.dev);
+ 	pl330_unprep_slave_fifo(pch);
++
++	/* Release the reference taken in pl330_alloc_chan_resources(). */
++	pm_runtime_put_autosuspend(pch->dmac->ddma.dev);
+ }
+ 
+ static int pl330_get_current_xferred_count(struct dma_pl330_chan *pch,
+-- 
+Armbian

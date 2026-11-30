@@ -1,0 +1,197 @@
+diff --git a/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000.dts b/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000.dts
+index 61b0e69d3d20..58ecb851d519 100644
+--- a/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000.dts
++++ b/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000.dts
+@@ -43,6 +43,88 @@ hda@3510000 {
+ 		padctl@3520000 {
+ 			status = "okay";
+ 		};
++
++		mttcan@c310000 {
++			compatible = "nvidia,tegra194-mttcan";
++			reg = <0x00 0xc310000 0x00 0x144 0x00 0xc311000 0x00 0x32 0x00 0xc312000 0x00 0x1000>;
++			reg-names = "can-regs", "glue-regs", "msg-ram";
++			interrupt-parent = <&gic>;
++			interrupts = <0x00 0x28 0x04>;
++			pll_source = "pllaon";
++			clocks = <&bpmp 0x11c &bpmp 0x0a &bpmp 0x09 &bpmp 0x5e>;
++			clock-names = "can_core", "can_host", "can", "pllaon";
++			resets = <&bpmp 0x04>;
++			reset-names = "can";
++			mram-params = <0x00 0x10 0x10 0x20 0x00 0x00 0x10 0x10 0x10>;
++			tx-config = <0x00 0x10 0x00 0x40>;
++			rx-config = <0x40 0x40 0x40>;
++			bitrates = <0x1f4 0x7d0>;
++			bittimes = <0x7d 0x00 0x0f 0x13 0x03 0x00 0x03 0xfa 0x00 0x00 0xae 0x17 0x00 0x01 0xfa 0x00 0x07 0x13 0x03 0x00 0x02 0x1f4 0x00 0x03 0x13 0x03 0x00 0x03 0x3e8 0x00 0x01 0x10 0x06 0x00 0x03 0x7d0 0x00 0x00 0x10 0x06 0x00 0x02>;
++			status = "okay";
++
++			prod-settings {
++				#prod-cells = <0x04>;
++
++				prod_c_can_2m_1m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x00>;
++					};
++				};
++
++				prod_c_can_5m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x600>;
++					};
++				};
++
++				prod_c_can_8m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x400>;
++					};
++				};
++			};
++		};
++
++		mttcan@c320000 {
++			compatible = "nvidia,tegra194-mttcan";
++			reg = <0x00 0xc320000 0x00 0x144 0x00 0xc321000 0x00 0x32 0x00 0xc322000 0x00 0x1000>;
++			reg-names = "can-regs", "glue-regs", "msg-ram";
++			interrupt-parent = <&gic>;
++			interrupts = <0x00 0x2a 0x04>;
++			pll_source = "pllaon";
++			clocks = <&bpmp 0x11d &bpmp 0x0c &bpmp 0x0b &bpmp 0x5e>;
++			clock-names = "can_core", "can_host", "can", "pllaon";
++			resets = <&bpmp 0x05>;
++			reset-names = "can";
++			mram-params = <0x00 0x10 0x10 0x20 0x00 0x00 0x10 0x10 0x10>;
++			tx-config = <0x00 0x10 0x00 0x40>;
++			rx-config = <0x40 0x40 0x40>;
++			bitrates = <0x1f4 0x7d0>;
++			bittimes = <0x7d 0x00 0x0f 0x13 0x03 0x00 0x03 0xfa 0x00 0x00 0xae 0x17 0x00 0x01 0xfa 0x00 0x07 0x13 0x03 0x00 0x02 0x1f4 0x00 0x03 0x13 0x03 0x00 0x03 0x3e8 0x00 0x01 0x10 0x06 0x00 0x03 0x7d0 0x00 0x00 0x10 0x06 0x00 0x02>;
++			status = "okay";
++
++			prod-settings {
++				#prod-cells = <0x04>;
++
++				prod_c_can_2m_1m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x00>;
++					};
++				};
++
++				prod_c_can_5m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x600>;
++					};
++				};
++
++				prod_c_can_8m {
++					board {
++						prod = <0x00 0x48 0x7f00 0x400>;
++					};
++				};
++			};
++		};
+ 	};
+ 
+ 	gpio-keys {
+@@ -86,6 +168,103 @@ vdd_3v3_pcie: regulator-vdd-3v3-pcie {
+ 	};
+ 
+ 	thermal-zones {
++		cpu-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		gpu-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		cv0-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		cv1-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		cv2-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		soc0-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		soc1-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++		soc2-thermal {
++			status = "okay";
++			polling-delay = <1000>;
++			polling-delay-passive = <1000>;
++			trips {
++				passive {
++					temperature = <85000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++			};
++		};
++
+ 		tj-thermal {
+ 			cooling-maps {
+ 				map-active-0 {

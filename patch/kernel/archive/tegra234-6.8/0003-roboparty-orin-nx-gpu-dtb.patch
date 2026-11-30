@@ -1,0 +1,61 @@
+diff --git a/arch/arm64/boot/dts/nvidia/Makefile b/arch/arm64/boot/dts/nvidia/Makefile
+index c38c809..3e78477 100644
+--- a/arch/arm64/boot/dts/nvidia/Makefile
++++ b/arch/arm64/boot/dts/nvidia/Makefile
+@@ -11,6 +11,7 @@ DTC_FLAGS_tegra194-p3509-0000+p3668-0001 := -@
+ DTC_FLAGS_tegra234-p3737-0000+p3701-0000 := -@
+ DTC_FLAGS_tegra234-p3740-0002+p3701-0008 := -@
+ DTC_FLAGS_tegra234-p3768-0000+p3767-0000 := -@
++DTC_FLAGS_tegra234-p3768-0000+p3767-0000-gpu := -@
+ DTC_FLAGS_tegra234-p3768-0000+p3767-0005 := -@
+ 
+ dtb-$(CONFIG_ARCH_TEGRA_132_SOC) += tegra132-norrin.dtb
+@@ -29,4 +30,5 @@ dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-sim-vdk.dtb
+ dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-p3737-0000+p3701-0000.dtb
+ dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-p3740-0002+p3701-0008.dtb
+ dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-p3768-0000+p3767-0000.dtb
++dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-p3768-0000+p3767-0000-gpu.dtb
+ dtb-$(CONFIG_ARCH_TEGRA_234_SOC) += tegra234-p3768-0000+p3767-0005.dtb
+diff --git a/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000-gpu.dts b/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000-gpu.dts
+new file mode 100644
+index 0000000..5c2932e
+--- /dev/null
++++ b/arch/arm64/boot/dts/nvidia/tegra234-p3768-0000+p3767-0000-gpu.dts
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Jetson Orin NX with the nvgpu GPU node enabled.
++ *
++ * The base DTB has no gpu@17000000 node because nvgpu is out of tree. This
++ * variant includes the base board DTS and adds the node, so extlinux can offer
++ * a GPU entry and a base fallback. Symbolic phandles keep it in sync with the
++ * kernel DTB.
++ */
++
++#include "tegra234-p3768-0000+p3767-0000.dts"
++
++/ {
++	bus@0 {
++		gpu@17000000 {
++			compatible = "nvidia,ga10b";
++			reg = <0x00 0x17000000 0x00 0x1000000
++			       0x00 0x18000000 0x00 0x1000000
++			       0x00 0x3b41000 0x00 0x1000>;
++			interrupt-parent = <&gic>;
++			interrupts = <0x00 0x44 0x04 0x00 0x46 0x04
++			              0x00 0x47 0x04 0x00 0x43 0x04>;
++			interrupt-names = "stall0", "stall1", "stall2", "nonstall";
++			power-domains = <&bpmp 0x23>;
++			interconnects = <&mc 0xb8 &emc &mc 0xb9 &emc>;
++			interconnect-names = "dma-mem", "write";
++			clocks = <&bpmp 0x130 &bpmp 0x29 &bpmp 0xec>;
++			clock-names = "sysclk", "gpc0clk", "gpc1clk";
++			resets = <&bpmp 0x13>;
++			dma-coherent;
++			nvidia,bpmp = <&bpmp>;
++			status = "okay";
++
++			#cooling-cells = <0x02>;
++		};
++	};
++};

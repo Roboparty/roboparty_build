@@ -1,0 +1,11 @@
+[Unit]
+Description=Tegra234: re-assert GPT partition name APP
+After=local-fs.target armbian-resize-filesystem.service
+ConditionPathExists=/dev/nvme0n1
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tegra234-gpt-app.sh
+
+[Install]
+WantedBy=multi-user.target

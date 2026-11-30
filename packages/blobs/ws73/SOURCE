@@ -1,0 +1,31 @@
+WS73 SDK archive provenance
+
+Packaged source
+---------------
+File: ws73_sdk_linux_WS73_1.10.110_patched.tar.gz
+SHA256: 94a02d3a8031482827ebf323261ac596b8c2b63c10e0188f6f58beefa2f18f65
+Origin: WS73 Linux SDK 1.10.110 found on the RoboPi2 board at
+/home/robo/ws73_sdk. The original vendor archive URL and checksum were
+not recorded. The tarball contains local patches:
+- FRW THREAD_DEADLOCK guard (pid != 0)
+- Linux 6.18 build and cfg80211 compatibility fixes
+
+Official Ai-Thinker source
+--------------------------
+Product page: https://docs.ai-thinker.com/ai-ws1/
+SDK archive: https://aithinker-static.oss-cn-shenzhen.aliyuncs.com/docs/Public%20Document%20Center/NearLink/ai-ws1/Support/ws73_sdk_linux_WS73_1.10.113.tar.gz
+Version: WS73_1.10.113
+Archive type: tar.gz (not zip)
+Size: 28 MB
+SHA256: 39431718b3ab77cc26ca553acca401b97f71b47ea7c3417ebed19899f979a6d1
+Downloaded: 2026-11-16
+
+The official 1.10.113 archive is not used by this package. Its Makefiles
+omit the Kbuild ccflags-y assignments, and frw_thread.c still contains
+the THREAD_DEADLOCK check.
+
+License
+-------
+The 1.10.113 archive contains no LICENSE file. The Ai-WS1 page contains a
+vendor disclaimer, not a redistribution license. Treat this package as
+internal use only until Ai-Thinker grants redistribution terms.
