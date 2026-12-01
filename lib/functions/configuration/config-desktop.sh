@@ -48,10 +48,12 @@ function interactive_desktop_main_configuration() {
 	# happily cache-hit a pre-configng-change rootfs. Hoisting the
 	# fetch up here makes the clone authoritative for every
 	# BUILD_DESKTOP=yes invocation.
-	# Keep this tag in sync with the armbian-config .deb installed by
-	# rootfs-create.sh and pinned in routing.yaml, so the CLI binary and the
-	# desktop YAML data come from the same configng release.
-	fetch_from_repo "https://github.com/armbian/configng" "armbian-configng" "tag:26.8.0-trunk.426.1201.102830"
+	# Pin the clone to the armbian-config version resolved from RoboParty APT,
+	# so the CLI binary and the desktop YAML data come from the same release.
+	# A version change also changes the CONFIGNG_DESKTOPS_HASH cache key.
+	declare -g ARMBIAN_CONFIG_VERSION="${ARMBIAN_CONFIG_VERSION:-$(resolve_armbian_config_version)}"
+	declare -g EXTRA_ROOTFS_NAME="${EXTRA_ROOTFS_NAME:-}-ac-${ARMBIAN_CONFIG_VERSION//[^0-9A-Za-z._-]/_}"
+	fetch_from_repo "https://github.com/armbian/configng" "armbian-configng" "tag:${ARMBIAN_CONFIG_VERSION}"
 
 	local configng_dir="${SRC}/cache/sources/armbian-configng"
 	local yaml_dir="${configng_dir}/tools/modules/desktops/yaml"

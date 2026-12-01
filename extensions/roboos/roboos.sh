@@ -46,12 +46,9 @@ function post_customize_image__install_roboparty() {
 	# 	install -m 0644 "${deploy_deb}" "${SDCARD}/tmp/roboparty-deploy.deb"
 	# 	chroot_sdcard_apt_get --no-install-recommends install /tmp/roboparty-deploy.deb
 	# 	rm -f "${SDCARD}/tmp/roboparty-deploy.deb"
-	# elif chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
-	if chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
-		chroot_sdcard_apt_get_install roboparty-deploy
-	else
-		display_alert "RoboParty deploy" "roboparty-deploy not in APT" "wrn"
-	fi
+	# apt-cache cannot see the repo here: Armbian unmounts the shared APT lists
+	# before customize steps run. Install directly so apt mounts them.
+	chroot_sdcard_apt_get_install roboparty-deploy
 	# robopi-tui only Recommends adbd and adb, and this build runs with
 	# --no-install-recommends. Install the ADB daemon and client explicitly.
 	chroot_sdcard_apt_get_install adbd adb
