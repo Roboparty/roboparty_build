@@ -130,13 +130,8 @@ function post_customize_image__install_roboparty() {
 		fi
 	fi
 	if [[ "${BOARD}" == "rdk-x5" ]] && [[ "${roboparty_board_repo}" == "yes" ]]; then
-		# RDK user-space stack from the robopi0 suite. fake-hobot-base
-		# provides hobot-boot/hobot-dtb and the OpenSSL 1.1/libgpiod3/libteec
-		# compatibility libraries required by the vendor hobot-* packages.
-		chroot_sdcard_apt_get_install \
-			fake-hobot-base \
-			hobot-io hobot-multimedia hobot-multimedia-dev \
-			hobot-dnn hobot-camera hobot-spdev
+		# roboparty-rdk pulls fake-hobot-base and the vendor hobot-* stack.
+		chroot_sdcard_apt_get_install roboparty-rdk
 		chroot_sdcard_apt_get --no-install-recommends \
 			-o Dpkg::Options::=--force-overwrite install hobot-wifi
 	fi
