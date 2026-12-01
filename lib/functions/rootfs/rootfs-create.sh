@@ -238,12 +238,15 @@ function create_new_rootfs_cache_via_debootstrap() {
 
 	# Install desktop via armbian-config INSIDE rootfs-create (before the
 	# cache tarball is saved) so desktop packages are included in the
-	# rootfs cache. The Armbian apt repo was configured above by
-	# create_sources_list_and_deploy_repo_key, so armbian-config is
-	# installable from apt.armbian.com at this point.
+	# rootfs cache. Install a pinned .deb from the RoboParty APT server: the
+	# upstream configng GitHub Pages index can lag its pool and 404.
 	if [[ $BUILD_DESKTOP == "yes" ]]; then
 		display_alert "Installing desktop via armbian-config" "${DESKTOP_ENVIRONMENT} tier=${DESKTOP_TIER:-mid}" "info"
-		chroot_sdcard_apt_get_install armbian-config
+		# Keep this version in sync with the RoboParty APT sync (routing.yaml).
+		# It is a literal here on purpose: this file is part of the rootfs cache
+		# fingerprint, so bumping it invalidates the cached desktop rootfs.
+		declare -r armbian_config_version="${ARMBIAN_CONFIG_VERSION:-26.8.0-trunk.426.1201.102830}"
+		install_armbian_config_from_deb "${armbian_config_version}"
 		chroot_sdcard "SUDO_USER= DEBIAN_FRONTEND=noninteractive DIALOG=read armbian-config --api module_desktops install de=${DESKTOP_ENVIRONMENT} tier=${DESKTOP_TIER:-mid} mode=build"
 	fi
 

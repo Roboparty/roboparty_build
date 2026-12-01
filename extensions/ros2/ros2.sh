@@ -81,6 +81,20 @@ function custom_apt_repo__100_ros2_apt_source() {
 	cp -f "${local_deb}" "${SDCARD}/tmp/${local_deb_name}"
 	chroot "${SDCARD}" dpkg -i "/tmp/${local_deb_name}"
 	rm -f "${SDCARD}/tmp/${local_deb_name}"
+
+	# packages.ros.org is very slow from some networks (and IPv6 is broken).
+	# With REGIONAL_MIRROR=china use the USTC mirror, which serves the same
+	# signed repository, and force IPv4.
+	if [[ "${REGIONAL_MIRROR}" == "china" ]]; then
+		local ros_sources="${SDCARD}/usr/share/ros-apt-source/ros2.sources"
+		if [[ -f "${ros_sources}" ]]; then
+			sed -i 's#http://packages.ros.org/ros2/ubuntu#https://mirrors.ustc.edu.cn/ros2/ubuntu#' "${ros_sources}"
+			# The mirror has no deb-src indexes; the build only needs binaries.
+			sed -i 's/^Types: .*/Types: deb/' "${ros_sources}"
+		fi
+	fi
+	install -d "${SDCARD}/etc/apt/apt.conf.d"
+	printf 'Acquire::ForceIPv4 "true";\n' > "${SDCARD}/etc/apt/apt.conf.d/99force-ipv4"
 }
 
 function post_customize_image__100_configure_ros2_shell() {

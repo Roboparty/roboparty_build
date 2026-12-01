@@ -48,7 +48,10 @@ function interactive_desktop_main_configuration() {
 	# happily cache-hit a pre-configng-change rootfs. Hoisting the
 	# fetch up here makes the clone authoritative for every
 	# BUILD_DESKTOP=yes invocation.
-	fetch_from_repo "https://github.com/armbian/configng" "armbian-configng" "branch:main"
+	# Keep this tag in sync with the armbian-config .deb installed by
+	# rootfs-create.sh and pinned in routing.yaml, so the CLI binary and the
+	# desktop YAML data come from the same configng release.
+	fetch_from_repo "https://github.com/armbian/configng" "armbian-configng" "tag:26.8.0-trunk.426.1201.102830"
 
 	local configng_dir="${SRC}/cache/sources/armbian-configng"
 	local yaml_dir="${configng_dir}/tools/modules/desktops/yaml"

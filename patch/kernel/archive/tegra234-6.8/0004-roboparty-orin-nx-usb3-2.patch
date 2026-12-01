@@ -13,11 +13,12 @@ index a0ee3c1..21997e4 100644
  					};
  				};
  			};
-@@ -111,6 +115,9 @@
+@@ -111,6 +115,10 @@
  					nvidia,usb2-companion = <0>;
  					status = "okay";
  				};
 +				usb3-2 {
++					nvidia,usb2-companion = <2>;
 +					status = "okay";
 +				};
  			};

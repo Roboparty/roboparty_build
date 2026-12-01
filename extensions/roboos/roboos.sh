@@ -36,21 +36,21 @@ function post_customize_image__install_roboparty() {
 	chroot_sdcard_apt_get_update
 	# chroot_sdcard_apt_get upgrade
 	chroot_sdcard_apt_get_install roboparty-all robopi-tui
-	# Prefer the prebuilt deploy bundle. It ships the colcon install tree and
-	# src/, so the image needs no colcon build. Fall back to the source build
-	# when the deb is not published yet.
-	local deploy_deb="${ROBOPARTY_DEPLOY_DEB:-}"
-	if [[ -n "${deploy_deb}" ]]; then
-		[[ -f "${deploy_deb}" ]] ||
-			exit_with_error "RoboParty deploy deb missing" "${deploy_deb}"
-		install -m 0644 "${deploy_deb}" "${SDCARD}/tmp/roboparty-deploy.deb"
-		chroot_sdcard_apt_get --no-install-recommends install /tmp/roboparty-deploy.deb
-		rm -f "${SDCARD}/tmp/roboparty-deploy.deb"
-	elif chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
+	# The prebuilt deploy bundle ships the colcon install tree and src/, so the
+	# image needs no colcon build.
+	# Local ROBOPARTY_DEPLOY_DEB fallback disabled. Use roboparty-deploy from APT.
+	# local deploy_deb="${ROBOPARTY_DEPLOY_DEB:-}"
+	# if [[ -n "${deploy_deb}" ]]; then
+	# 	[[ -f "${deploy_deb}" ]] ||
+	# 		exit_with_error "RoboParty deploy deb missing" "${deploy_deb}"
+	# 	install -m 0644 "${deploy_deb}" "${SDCARD}/tmp/roboparty-deploy.deb"
+	# 	chroot_sdcard_apt_get --no-install-recommends install /tmp/roboparty-deploy.deb
+	# 	rm -f "${SDCARD}/tmp/roboparty-deploy.deb"
+	# elif chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
+	if chroot_sdcard apt-cache show roboparty-deploy 2>/dev/null | grep -q '^Package:'; then
 		chroot_sdcard_apt_get_install roboparty-deploy
 	else
-		display_alert "RoboParty deploy" \
-			"roboparty-deploy not in APT yet; using source build fallback" "wrn"
+		display_alert "RoboParty deploy" "roboparty-deploy not in APT" "wrn"
 	fi
 	# robopi-tui only Recommends adbd and adb, and this build runs with
 	# --no-install-recommends. Install the ADB daemon and client explicitly.
@@ -83,22 +83,22 @@ function post_customize_image__install_roboparty() {
 			local nvi_marker="${SDCARD}/opt/nvidia/l4t-packages/.nv-l4t-disable-boot-fw-update-in-preinstall"
 			install -d -m 0755 "$(dirname "${nvi_marker}")"
 			touch "${nvi_marker}"
-			local nvi_deb
-			nvi_deb="$(find "${SRC}/../../deb/roboparty_nvi/ci-debs" -maxdepth 1 \
-				-name 'roboparty-nvi_*_arm64.deb' -print -quit 2>/dev/null || true)"
-			if [[ -n "${nvi_deb}" && -f "${nvi_deb}" ]]; then
-				# Local artifact for builds that run before the meta is
-				# published. Install its dependencies from the robopi4 suite.
-				chroot_sdcard_apt_get_install \
-					nvidia-l4t-core nvidia-l4t-cuda \
-					nvidia-l4t-cuda-nvgpu nvidia-l4t-cuda-utils \
-					nvidia-l4t-firmware nvidia-l4t-nvml nvidia-l4t-tools
-				install -m 0644 "${nvi_deb}" "${SDCARD}/tmp/roboparty-nvi.deb"
-				chroot_sdcard dpkg -i /tmp/roboparty-nvi.deb
-				rm -f "${SDCARD}/tmp/roboparty-nvi.deb"
-			else
-				chroot_sdcard_apt_get_install roboparty-nvi
-			fi
+			# Local ci-debs fallback disabled. roboparty-nvi is in robopi4.
+			# local nvi_deb
+			# nvi_deb="$(find "${SRC}/../../deb/roboparty_nvi/ci-debs" -maxdepth 1 \
+			# 	-name 'roboparty-nvi_*_arm64.deb' -print -quit 2>/dev/null || true)"
+			# if [[ -n "${nvi_deb}" && -f "${nvi_deb}" ]]; then
+			# 	chroot_sdcard_apt_get_install \
+			# 		nvidia-l4t-core nvidia-l4t-cuda \
+			# 		nvidia-l4t-cuda-nvgpu nvidia-l4t-cuda-utils \
+			# 		nvidia-l4t-firmware nvidia-l4t-nvml nvidia-l4t-tools
+			# 	install -m 0644 "${nvi_deb}" "${SDCARD}/tmp/roboparty-nvi.deb"
+			# 	chroot_sdcard dpkg -i /tmp/roboparty-nvi.deb
+			# 	rm -f "${SDCARD}/tmp/roboparty-nvi.deb"
+			# else
+			# 	chroot_sdcard_apt_get_install roboparty-nvi
+			# fi
+			chroot_sdcard_apt_get_install roboparty-nvi
 			rm -f "${nvi_marker}"
 
 			# NVIDIA Jetson repo for the CUDA toolkit and TensorRT.
@@ -112,16 +112,10 @@ function post_customize_image__install_roboparty() {
 			chroot_sdcard_apt_get_install \
 				cuda-toolkit-13-2 nvidia-tensorrt \
 				python3-libnvinfer libnvinfer-bin \
-				python3-pip python3-numpy
+				python3-pip
 
 			# jtop can read the Jetson power/thermal data.
 			chroot_sdcard python3 -m pip install --break-system-packages jetson-stats
-
-			# Keep USB gs_usb on can0/can1. Native mttcan is test-only:
-			# select the gpu-can DTB and run "sudo modprobe mttcan".
-			install -d -m 0755 "${SDCARD}/etc/modprobe.d"
-			printf '%s\n' 'blacklist mttcan' \
-				> "${SDCARD}/etc/modprobe.d/roboparty-mttcan.conf"
 
 			# roboparty-opencv 暂不加入镜像（也不进 APT 软件源）。
 		else
@@ -185,174 +179,6 @@ function post_customize_image__install_roboparty() {
 	chroot_sdcard LC_ALL=C LANG=C update-locale "LANG=${target_locale}" "LANGUAGE=${target_locale}" "LC_MESSAGES=${target_locale}"
 }
 
-# Runs as robo inside the target rootfs, not on the build host.
-function roboparty_build_deploy() {
-	set -eo pipefail
-	[[ "${BUILD_ROS2:-no}" == "yes" ]] || return 0
-	cd /home/robo/roboparty_deploy
-
-	if [[ -n "${ROS_SETUP:-}" && -f "${ROS_SETUP}" ]]; then
-		source "${ROS_SETUP}"
-	elif [[ -n "${ROS_DISTRO:-}" && -f "/opt/ros/${ROS_DISTRO}/setup.bash" ]]; then
-		source "/opt/ros/${ROS_DISTRO}/setup.bash"
-	else
-		local ros_setup
-		for ros_setup in /opt/ros/*/setup.bash; do
-			[[ -f "${ros_setup}" ]] && source "${ros_setup}" && break
-		done
-	fi
-
-	# Release flags follow the upstream -march=native and keep QEMU builds portable.
-	colcon build --symlink-install --parallel-workers 4 \
-		--paths src/motors src/imu src/inference src/camera \
-		--event-handlers console_direct+ \
-		--cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-		'-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -march=armv8-a' \
-		'-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -march=armv8-a'
-
-	source install/setup.bash
-	local package
-	for package in roboparty_motors roboparty_imu roboparty_inference; do
-		ros2 pkg prefix "${package}"
-	done
-}
-
-# Build the upstream deployment workspace in the target rootfs.
-function post_customize_image__600_clone_roboparty_deploy() {
-	[[ "${BUILD_ROS2}" == "yes" ]] || return 0
-
-	# The deb already ships the prebuilt workspace (manifest.json). Skip the
-	# source build in that case. Runs after install_roboparty (500) so the
-	# deploy deb can be installed from APT first.
-	if [[ -f "${SDCARD}/home/robo/roboparty_deploy/manifest.json" ]]; then
-		display_alert "RoboParty deploy" \
-			"prebuilt roboparty-deploy installed; skipping source build" "info"
-		return 0
-	fi
-
-	local repo_url="https://github.com/Roboparty/roboparty_deploy"
-	local repo_dirname="roboparty_deploy"
-
-	local user_name="robo"
-	local user_home="/home/${user_name}"
-	local clone_dir="${SDCARD}${user_home}/${repo_dirname}"
-
-	# Route GitHub through GITHUB_SOURCE (REGIONAL_MIRROR=china sets ghproxy).
-	local deploy_url="${repo_url}"
-	local -a git_env=()
-	if [[ "${GITHUB_MIRROR:-}" == "ghproxy" && -n "${GITHUB_SOURCE:-}" ]]; then
-		deploy_url="${GITHUB_SOURCE}/${repo_url#https://github.com/}"
-		local mirror_cfg="${WORKDIR}/git-mirror-${repo_dirname}.gitconfig"
-		cp -f "${HOME}/.gitconfig" "${mirror_cfg}" 2>/dev/null || :
-		git config --file "${mirror_cfg}" url."${GITHUB_SOURCE}/".insteadOf "https://github.com/"
-		git_env=("GIT_CONFIG_GLOBAL=${mirror_cfg}")
-	fi
-
-	local cache_deploy="${SRC}/cache/sources/roboparty_deploy"
-	local source_dir=""
-
-	if [[ -d "${cache_deploy}/src" ]]; then
-		source_dir="${cache_deploy}"
-	else
-		source_dir="${cache_deploy}"
-		install -d -m 0755 "$(dirname "${source_dir}")"
-		rm -rf "${source_dir}"
-		display_alert "RoboParty deploy" "cloning ${deploy_url} -> cache ${source_dir}" "info"
-		local clone_ok="no" attempt
-		for attempt in 1 2 3; do
-			if run_host_command_logged "${git_env[@]}" git clone --depth=1 "${deploy_url}" "${source_dir}"; then
-				clone_ok="yes"
-				break
-			fi
-			rm -rf "${source_dir}"
-			sleep 5
-		done
-		[[ "${clone_ok}" == "yes" ]] || exit_with_error "RoboParty deploy" "clone failed: ${deploy_url}"
-
-		# Submodule updates re-read the global config, so pass the mirror config explicitly.
-		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" submodule update --init --recursive --remote --depth=1 --jobs=4
-	fi
-
-	if [[ "${ROBOPARTY_DEPLOY_UPDATE:-no}" == "yes" && "${source_dir}" == "${cache_deploy}" ]]; then
-		display_alert "RoboParty deploy" "updating cached snapshot ${source_dir}" "info"
-		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" fetch --depth=1 origin
-		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" reset --hard FETCH_HEAD
-		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" submodule update --init --recursive --remote --depth=1 --jobs=4
-	fi
-
-	display_alert "RoboParty deploy" "using ${source_dir} -> ${user_home}/${repo_dirname}" "info"
-	install -d -m 0755 "${clone_dir}"
-	rsync -a --delete-excluded --exclude='.git' --exclude='/build' --exclude='/install' --exclude='/log' \
-		"${source_dir}/" "${clone_dir}/"
-	chroot_sdcard chown -R "${user_name}:${user_name}" "${user_home}/${repo_dirname}"
-
-	local ros_setup_found="no" ros_setup_path
-	for ros_setup_path in "${SDCARD}"/opt/ros/*/setup.bash; do
-		[[ -f "${ros_setup_path}" ]] && { ros_setup_found="yes"; break; }
-	done
-	[[ "${ros_setup_found}" == "yes" ]] || exit_with_error "RoboParty deploy requires ROS 2"
-
-	# Reuse the colcon build when source id, submodules and ROS distro match.
-	local deploy_rev deploy_dirty deploy_submodules ros_distro_name deploy_key
-	local build_cache_root="${SRC}/cache/sources/roboparty_deploy-build"
-	local build_cache="" deploy_cache_hit="no"
-	if [[ "${ROBOPARTY_DEPLOY_CACHE:-yes}" == "yes" ]]; then
-		deploy_rev="$(git -C "${source_dir}" rev-parse HEAD 2>/dev/null || true)"
-		if [[ -z "${deploy_rev}" ]]; then
-			# Fail safe: rebuild when the source id is unknown.
-			display_alert "RoboParty deploy" "cannot read source id; cache disabled" "wrn"
-		else
-			deploy_dirty="$(git -C "${source_dir}" status --porcelain 2>/dev/null || true)"
-			deploy_submodules="$(git -C "${source_dir}" submodule status --recursive 2>/dev/null || true)"
-			ros_distro_name="$(basename "$(dirname "${ros_setup_path}")")"
-			deploy_key="$(printf '%s\n%s\n%s\n%s\n%s\n' "roboparty-deploy-build-v1" \
-				"${deploy_rev}" "${deploy_dirty}" "${deploy_submodules}" "${ros_distro_name}" \
-				| sha256sum | cut -c1-16)"
-			build_cache="${build_cache_root}/${deploy_key}"
-			if [[ -d "${build_cache}/build" && -d "${build_cache}/install" ]]; then
-				display_alert "RoboParty deploy" \
-					"reusing cached colcon build ${deploy_rev:0:12} (${deploy_key})" "info"
-				install -d -m 0755 "${clone_dir}/build" "${clone_dir}/install"
-				rsync -a --delete "${build_cache}/build/" "${clone_dir}/build/"
-				rsync -a --delete "${build_cache}/install/" "${clone_dir}/install/"
-				chroot_sdcard chown -R "${user_name}:${user_name}" "${user_home}/${repo_dirname}"
-				deploy_cache_hit="yes"
-			fi
-		fi
-	fi
-
-	if [[ "${deploy_cache_hit}" != "yes" ]]; then
-		{
-			printf '#!/usr/bin/env bash\n'
-			declare -f roboparty_build_deploy
-			printf '\nroboparty_build_deploy\n'
-		} > "${SDCARD}/tmp/roboparty-build-deploy.sh"
-		chmod 0755 "${SDCARD}/tmp/roboparty-build-deploy.sh"
-		display_alert "RoboParty deploy" "building ARM64 workspace inside rootfs" "info"
-		chroot_sdcard runuser -u "${user_name}" -- env \
-			-u ROS_DISTRO -u ROS_SETUP -u AMENT_PREFIX_PATH -u CMAKE_PREFIX_PATH \
-			-u COLCON_PREFIX_PATH -u ROS_PACKAGE_PATH \
-			BUILD_ROS2="${BUILD_ROS2}" HOME="${user_home}" CCACHE_DISABLE=1 \
-			CMAKE_BUILD_PARALLEL_LEVEL=8 MAKEFLAGS=-j8 /tmp/roboparty-build-deploy.sh
-		rm -f "${SDCARD}/tmp/roboparty-build-deploy.sh"
-
-		if [[ -n "${build_cache}" ]]; then
-			local save_tmp="${build_cache}.tmp.$$"
-			rm -rf "${save_tmp}"
-			install -d -m 0755 "${save_tmp}"
-			rsync -a "${clone_dir}/build/" "${save_tmp}/build/"
-			rsync -a "${clone_dir}/install/" "${save_tmp}/install/"
-			printf '%s\n' "${deploy_key}" > "${save_tmp}/KEY"
-			rm -rf "${build_cache}"
-			mv "${save_tmp}" "${build_cache}"
-			display_alert "RoboParty deploy" \
-				"cached colcon build ${deploy_rev:0:12} (${deploy_key})" "info"
-			local keep="${ROBOPARTY_DEPLOY_CACHE_KEEP:-2}"
-			ls -1dt "${build_cache_root}"/* 2>/dev/null | tail -n +$((keep + 1)) | xargs -r rm -rf || true
-		fi
-	fi
-}
-
 function post_family_tweaks_bsp__roboparty_product_template() {
 	case "${BOARD}" in
 		rdk-x5|robopi2) ;;
@@ -409,3 +235,171 @@ function post_family_tweaks__roboparty_xfce_wallpaper() {
 		</channel>
 	EOF
 }
+
+# Runs as robo inside the target rootfs, not on the build host.
+# function roboparty_build_deploy() {
+# 	set -eo pipefail
+# 	[[ "${BUILD_ROS2:-no}" == "yes" ]] || return 0
+# 	cd /home/robo/roboparty_deploy
+# 
+# 	if [[ -n "${ROS_SETUP:-}" && -f "${ROS_SETUP}" ]]; then
+# 		source "${ROS_SETUP}"
+# 	elif [[ -n "${ROS_DISTRO:-}" && -f "/opt/ros/${ROS_DISTRO}/setup.bash" ]]; then
+# 		source "/opt/ros/${ROS_DISTRO}/setup.bash"
+# 	else
+# 		local ros_setup
+# 		for ros_setup in /opt/ros/*/setup.bash; do
+# 			[[ -f "${ros_setup}" ]] && source "${ros_setup}" && break
+# 		done
+# 	fi
+# 
+# 	# Release flags follow the upstream -march=native and keep QEMU builds portable.
+# 	colcon build --symlink-install --parallel-workers 4 \
+# 		--paths src/motors src/imu src/inference src/camera \
+# 		--event-handlers console_direct+ \
+# 		--cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+# 		'-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -march=armv8-a' \
+# 		'-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -march=armv8-a'
+# 
+# 	source install/setup.bash
+# 	local package
+# 	for package in roboparty_motors roboparty_imu roboparty_inference; do
+# 		ros2 pkg prefix "${package}"
+# 	done
+# }
+# 
+# Build the upstream deployment workspace in the target rootfs.
+# function post_customize_image__600_clone_roboparty_deploy() {
+# 	[[ "${BUILD_ROS2}" == "yes" ]] || return 0
+# 
+# 	# The deb already ships the prebuilt workspace (manifest.json). Skip the
+# 	# source build in that case. Runs after install_roboparty (500) so the
+# 	# deploy deb can be installed from APT first.
+# 	if [[ -f "${SDCARD}/home/robo/roboparty_deploy/manifest.json" ]]; then
+# 		display_alert "RoboParty deploy" \
+# 			"prebuilt roboparty-deploy installed; skipping source build" "info"
+# 		return 0
+# 	fi
+# 
+# 	local repo_url="https://github.com/Roboparty/roboparty_deploy"
+# 	local repo_dirname="roboparty_deploy"
+# 
+# 	local user_name="robo"
+# 	local user_home="/home/${user_name}"
+# 	local clone_dir="${SDCARD}${user_home}/${repo_dirname}"
+# 
+# 	# Route GitHub through GITHUB_SOURCE (REGIONAL_MIRROR=china sets ghproxy).
+# 	local deploy_url="${repo_url}"
+# 	local -a git_env=()
+# 	if [[ "${GITHUB_MIRROR:-}" == "ghproxy" && -n "${GITHUB_SOURCE:-}" ]]; then
+# 		deploy_url="${GITHUB_SOURCE}/${repo_url#https://github.com/}"
+# 		local mirror_cfg="${WORKDIR}/git-mirror-${repo_dirname}.gitconfig"
+# 		cp -f "${HOME}/.gitconfig" "${mirror_cfg}" 2>/dev/null || :
+# 		git config --file "${mirror_cfg}" url."${GITHUB_SOURCE}/".insteadOf "https://github.com/"
+# 		git_env=("GIT_CONFIG_GLOBAL=${mirror_cfg}")
+# 	fi
+# 
+# 	local cache_deploy="${SRC}/cache/sources/roboparty_deploy"
+# 	local source_dir=""
+# 
+# 	if [[ -d "${cache_deploy}/src" ]]; then
+# 		source_dir="${cache_deploy}"
+# 	else
+# 		source_dir="${cache_deploy}"
+# 		install -d -m 0755 "$(dirname "${source_dir}")"
+# 		rm -rf "${source_dir}"
+# 		display_alert "RoboParty deploy" "cloning ${deploy_url} -> cache ${source_dir}" "info"
+# 		local clone_ok="no" attempt
+# 		for attempt in 1 2 3; do
+# 			if run_host_command_logged "${git_env[@]}" git clone --depth=1 "${deploy_url}" "${source_dir}"; then
+# 				clone_ok="yes"
+# 				break
+# 			fi
+# 			rm -rf "${source_dir}"
+# 			sleep 5
+# 		done
+# 		[[ "${clone_ok}" == "yes" ]] || exit_with_error "RoboParty deploy" "clone failed: ${deploy_url}"
+# 
+# 		# Submodule updates re-read the global config, so pass the mirror config explicitly.
+# 		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" submodule update --init --recursive --remote --depth=1 --jobs=4
+# 	fi
+# 
+# 	if [[ "${ROBOPARTY_DEPLOY_UPDATE:-no}" == "yes" && "${source_dir}" == "${cache_deploy}" ]]; then
+# 		display_alert "RoboParty deploy" "updating cached snapshot ${source_dir}" "info"
+# 		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" fetch --depth=1 origin
+# 		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" reset --hard FETCH_HEAD
+# 		run_host_command_logged "${git_env[@]}" git -C "${source_dir}" submodule update --init --recursive --remote --depth=1 --jobs=4
+# 	fi
+# 
+# 	display_alert "RoboParty deploy" "using ${source_dir} -> ${user_home}/${repo_dirname}" "info"
+# 	install -d -m 0755 "${clone_dir}"
+# 	rsync -a --delete-excluded --exclude='.git' --exclude='/build' --exclude='/install' --exclude='/log' \
+# 		"${source_dir}/" "${clone_dir}/"
+# 	chroot_sdcard chown -R "${user_name}:${user_name}" "${user_home}/${repo_dirname}"
+# 
+# 	local ros_setup_found="no" ros_setup_path
+# 	for ros_setup_path in "${SDCARD}"/opt/ros/*/setup.bash; do
+# 		[[ -f "${ros_setup_path}" ]] && { ros_setup_found="yes"; break; }
+# 	done
+# 	[[ "${ros_setup_found}" == "yes" ]] || exit_with_error "RoboParty deploy requires ROS 2"
+# 
+# 	# Reuse the colcon build when source id, submodules and ROS distro match.
+# 	local deploy_rev deploy_dirty deploy_submodules ros_distro_name deploy_key
+# 	local build_cache_root="${SRC}/cache/sources/roboparty_deploy-build"
+# 	local build_cache="" deploy_cache_hit="no"
+# 	if [[ "${ROBOPARTY_DEPLOY_CACHE:-yes}" == "yes" ]]; then
+# 		deploy_rev="$(git -C "${source_dir}" rev-parse HEAD 2>/dev/null || true)"
+# 		if [[ -z "${deploy_rev}" ]]; then
+# 			# Fail safe: rebuild when the source id is unknown.
+# 			display_alert "RoboParty deploy" "cannot read source id; cache disabled" "wrn"
+# 		else
+# 			deploy_dirty="$(git -C "${source_dir}" status --porcelain 2>/dev/null || true)"
+# 			deploy_submodules="$(git -C "${source_dir}" submodule status --recursive 2>/dev/null || true)"
+# 			ros_distro_name="$(basename "$(dirname "${ros_setup_path}")")"
+# 			deploy_key="$(printf '%s\n%s\n%s\n%s\n%s\n' "roboparty-deploy-build-v1" \
+# 				"${deploy_rev}" "${deploy_dirty}" "${deploy_submodules}" "${ros_distro_name}" \
+# 				| sha256sum | cut -c1-16)"
+# 			build_cache="${build_cache_root}/${deploy_key}"
+# 			if [[ -d "${build_cache}/build" && -d "${build_cache}/install" ]]; then
+# 				display_alert "RoboParty deploy" \
+# 					"reusing cached colcon build ${deploy_rev:0:12} (${deploy_key})" "info"
+# 				install -d -m 0755 "${clone_dir}/build" "${clone_dir}/install"
+# 				rsync -a --delete "${build_cache}/build/" "${clone_dir}/build/"
+# 				rsync -a --delete "${build_cache}/install/" "${clone_dir}/install/"
+# 				chroot_sdcard chown -R "${user_name}:${user_name}" "${user_home}/${repo_dirname}"
+# 				deploy_cache_hit="yes"
+# 			fi
+# 		fi
+# 	fi
+# 
+# 	if [[ "${deploy_cache_hit}" != "yes" ]]; then
+# 		{
+# 			printf '#!/usr/bin/env bash\n'
+# 			declare -f roboparty_build_deploy
+# 			printf '\nroboparty_build_deploy\n'
+# 		} > "${SDCARD}/tmp/roboparty-build-deploy.sh"
+# 		chmod 0755 "${SDCARD}/tmp/roboparty-build-deploy.sh"
+# 		display_alert "RoboParty deploy" "building ARM64 workspace inside rootfs" "info"
+# 		chroot_sdcard runuser -u "${user_name}" -- env \
+# 			-u ROS_DISTRO -u ROS_SETUP -u AMENT_PREFIX_PATH -u CMAKE_PREFIX_PATH \
+# 			-u COLCON_PREFIX_PATH -u ROS_PACKAGE_PATH \
+# 			BUILD_ROS2="${BUILD_ROS2}" HOME="${user_home}" CCACHE_DISABLE=1 \
+# 			CMAKE_BUILD_PARALLEL_LEVEL=8 MAKEFLAGS=-j8 /tmp/roboparty-build-deploy.sh
+# 		rm -f "${SDCARD}/tmp/roboparty-build-deploy.sh"
+# 
+# 		if [[ -n "${build_cache}" ]]; then
+# 			local save_tmp="${build_cache}.tmp.$$"
+# 			rm -rf "${save_tmp}"
+# 			install -d -m 0755 "${save_tmp}"
+# 			rsync -a "${clone_dir}/build/" "${save_tmp}/build/"
+# 			rsync -a "${clone_dir}/install/" "${save_tmp}/install/"
+# 			printf '%s\n' "${deploy_key}" > "${save_tmp}/KEY"
+# 			rm -rf "${build_cache}"
+# 			mv "${save_tmp}" "${build_cache}"
+# 			display_alert "RoboParty deploy" \
+# 				"cached colcon build ${deploy_rev:0:12} (${deploy_key})" "info"
+# 			local keep="${ROBOPARTY_DEPLOY_CACHE_KEEP:-2}"
+# 			ls -1dt "${build_cache_root}"/* 2>/dev/null | tail -n +$((keep + 1)) | xargs -r rm -rf || true
+# 		fi
+# 	fi
+# }
