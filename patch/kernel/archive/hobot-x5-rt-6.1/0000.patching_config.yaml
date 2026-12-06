@@ -3,6 +3,11 @@ config:
   kind: kernel
   type: vendor-rt
   branch: x5-kernel
+  # Copy board DTS files as-is and auto-add them to the DT Makefile.
+  dts-directories:
+    - { source: "dt", target: "arch/arm64/boot/dts/hobot" }
+  auto-patch-dt-makefile:
+    - { directory: "arch/arm64/boot/dts/hobot", config-var: "CONFIG_ARCH_HOBOT", add-only: true }
   maintainers:
     - { github: wentywenty, name: wentywenty }
   patches-to-git:

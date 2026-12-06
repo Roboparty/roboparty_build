@@ -33,6 +33,8 @@ jobs:
             label: rdk-x5-vendor-rt
           - target: robopi4
             label: jetson-orin-nx-l4t39
+          - target: robopi5
+            label: robopi5-vendor-rt
     concurrency:
       group: build-kernel-${{ github.repository }}-${{ github.ref }}-${{ matrix.label }}
       cancel-in-progress: false
@@ -207,6 +209,8 @@ jobs:
             label: rdk-x5-vendor-rt
           - target: robopi4
             label: jetson-orin-nx-l4t39
+          - target: robopi5
+            label: robopi5-vendor-rt
     concurrency:
       group: build-bsp-cli-${{ github.repository }}-${{ github.ref }}-${{ matrix.label }}
       cancel-in-progress: false
@@ -344,10 +348,80 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  firmware:
+    name: armbian-firmware deb
+    runs-on: [self-hosted, a100]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Clean stale build mounts
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/.tmp" ]; then
+            mount | awk -v p="$GITHUB_WORKSPACE/.tmp" 'index($3, p) == 1 {print $3}' \
+              | sort -r | while IFS= read -r target; do
+                  sudo umount -l "$target" 2>/dev/null \
+                    || sudo umount -f "$target" 2>/dev/null || true
+                done
+            sudo rm -rf "$GITHUB_WORKSPACE/.tmp" 2>/dev/null || true
+          fi
+
+      - name: Fix workspace permissions
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
+      - name: Checkout latest code
+        uses: actions/checkout@v4
+        with:
+          clean: true
+          fetch-depth: 1
+
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            toolchains
+          key: armbian-userspace-${{ runner.os }}-${{ hashFiles('config/**', 'patch/**', 'extensions/**', 'lib/**', 'requirements.txt') }}
+          restore-keys: |
+            armbian-userspace-${{ runner.os }}-
+
+      - name: Clean generated directories
+        run: |
+          sudo rm -rf "$GITHUB_WORKSPACE/userpatches" "$GITHUB_WORKSPACE/output"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -o DPkg::Lock::Timeout=600
+          sudo apt-get install -o DPkg::Lock::Timeout=600 -y --no-install-recommends build-essential ca-certificates git rsync zstd
+
+      - name: Build armbian-firmware deb
+        run: ./build.sh robopi2 firmware
+
+      - name: Collect firmware DEB
+        run: |
+          mkdir -p output/release-debs
+          find output/debs -type f -name 'armbian-firmware_*.deb' -exec cp -p {} output/release-debs/ \;
+
+      - name: Upload firmware DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-debs
+          path: output/release-debs/
+          retention-days: 7
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-logs
+          path: output/logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [kernel, ethercat, bsp-cli, base-files]
+    needs: [kernel, ethercat, bsp-cli, base-files, firmware]
     runs-on: ubuntu-latest
     env:
       GIT_CONFIG_COUNT: "0"

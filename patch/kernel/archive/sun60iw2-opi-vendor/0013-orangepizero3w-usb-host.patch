@@ -1,0 +1,39 @@
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-zero3w.dts
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-zero3w.dts
+@@ -1698,7 +1698,7 @@
+  */
+ &usbc0 {
+ 	device_type = "usbc0";
+-	usb_port_type = <0x2>;
++	usb_port_type = <0x1>;
+ // #ifdef TYPEC_DP
+ // 	usb_detect_type = <0x3>;
+ // #else
+@@ -1722,7 +1722,7 @@
+ 
+ &udc {
+ 	phy_range = <0x188>;
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &ehci0 {
+@@ -1739,6 +1739,7 @@
+ 
+ &usbc1 {
+ 	device_type = "usbc1";
++	usb_port_type = <0x1>;
+ 	usb_regulator_io = "nocare";
+ 	usb_wakeup_suspend = <1>;
+ 	wakeup-source;
+@@ -1763,9 +1764,7 @@
+ };
+ 
+ &xhci2 {
+-	dr_mode = "otg"; //dr_mode option: host, peripheral, otg
+-	usb-role-switch;
+-	role-switch-default-mode = "host";
++	dr_mode = "host"; //dr_mode option: host, peripheral, otg
+ //#ifdef TYPEC_DP
+ 	phys = <&u2phy>, <&combo0_usb>;
+ //#else

@@ -1,0 +1,89 @@
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-zero3w.dts
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-orangepi-zero3w.dts
+@@ -24,6 +24,13 @@
+ 		enable-active-high;
+ 	};
+ 
++	can_osc: can_osc {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <20000000>;
++		clock-output-names = "can_osc";
++	};
++
+ 	//wifi_power_en: wifi_power_en {
+ 	//	compatible = "regulator-fixed";
+ 	//	regulator-name = "wifi_power_en";
+@@ -1366,7 +1373,7 @@
+ 	pinctrl-names = "default", "sleep";
+ 	pinctrl-0 = <&uart2_pins_active>;
+ 	pinctrl-1 = <&uart2_pins_sleep>;
+-	status = "disabled";
++	status = "okay";
+ };
+ 
+ &uart3 {
+@@ -1809,7 +1816,17 @@
+  	twi_drv_used = <0>;
+  	no_suspend = <1>;
+  	twi-supply = <&reg_aldo1>;
+-	status = "disabled";
++	status = "okay";
++
++	rtc@51 {
++		compatible = "nxp,pcf8563";
++		reg = <0x51>;
++	};
++
++	atecc508a@60 {
++		compatible = "atmel,atecc508a";
++		reg = <0x60>;
++	};
+ 
+ 		//eeprom@50 {
+ 		//	compatible = "atmel,24c16";
+@@ -1827,7 +1844,17 @@
+ 	/* For stability and backwards compatibility, we recommend setting ‘twi_drv_used’ to 1 */
+ 	twi_drv_used = <0>;
+ 	no_suspend = <1>;
+-	status = "disabled";
++	status = "okay";
++
++	bmi088_accel@18 {
++		compatible = "bosch,bmi088-accel";
++		reg = <0x18>;
++	};
++
++	bmi088_gyro@68 {
++		compatible = "bosch,bmg160";
++		reg = <0x68>;
++	};
+ };
+ 
+ &twi2 {
+@@ -3402,7 +3429,16 @@
+ 	sunxi,spi-num-cs = <2>;
+ 	sunxi,spi-bus-mode = <SUNXI_SPI_BUS_MASTER>;
+ 	sunxi,spi-cs-mode = <SUNXI_SPI_CS_AUTO>;
+-	status = "disabled";
++	status = "okay";
++
++	can0: can@0 {
++		compatible = "microchip,mcp2518fd";
++		reg = <0>;
++		clocks = <&can_osc>;
++		spi-max-frequency = <20000000>;
++		interrupt-parent = <&pio>;
++		interrupts = <PE 11 IRQ_TYPE_LEVEL_LOW>;
++	};
+ 
+ 	spidev@0 {
+ 		reg = <0>;
+@@ -3410,6 +3446,7 @@
+ 		spi-max-frequency = <500000>;
+ 		spi-rx-bus-width = <0x1>;
+ 		spi-tx-bus-width = <0x1>;
++		status = "disabled";
+ 	};
+ 	spidev@1 {
+ 		reg = <1>;

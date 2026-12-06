@@ -1,0 +1,58 @@
+--- a/arch/arm64/boot/dts/allwinner/overlay/sun60i-a733-opizero3w-lcd.dts
++++ b/arch/arm64/boot/dts/allwinner/overlay/sun60i-a733-opizero3w-lcd.dts
+@@ -28,6 +28,33 @@
+ 
+ 		__overlay__ {
+ 			status = "okay";
++			power-delay-ms = <260>;
++			panel-init-sequence = [
++				29 10 02 7A C1
++				29 10 02 20 20
++				29 10 02 21 E0
++				29 10 02 22 13
++				29 10 02 23 28
++				29 10 02 24 30
++				29 10 02 25 28
++				29 10 02 26 00
++				29 10 02 27 0D
++				29 10 02 28 03
++				29 10 02 29 0D
++				29 10 02 34 80
++				29 10 02 36 28
++				29 10 02 B5 A0
++				29 10 02 5C FF
++				29 10 02 2A 01
++				29 10 02 56 92
++				29 10 02 6B 71
++				29 10 02 69 2B
++				29 10 02 10 45
++				29 10 02 11 98
++				29 10 02 B6 20
++				29 10 02 51 20
++				29 10 02 09 10
++			];
+ 		};
+ 	};
+ 	fragment@4 {
+@@ -53,5 +80,21 @@
+ 			status = "okay";
+ 		};
+ 	};
++
++	fragment@7 {
++		target = <&timing0>;
++
++		__overlay__ {
++			clock-frequency = <28400000>;
++			hback-porch = <40>;
++			hactive = <800>;
++			hfront-porch = <40>;
++			hsync-len = <48>;
++			vback-porch = <13>;
++			vactive = <480>;
++			vfront-porch = <13>;
++			vsync-len = <3>;
++		};
++	};
+ };
+ 

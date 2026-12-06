@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Placeholder device tree. The real board device tree is not public.
+ * This stub keeps the shared hobot-x5 vendor-rt kernel build valid.
+ */
+
+/dts-v1/;
+#include "x5-rdk.dtsi"
+
+/ {
+	model = "X5 Carrier";
+	compatible = "roboparty,x5-carrier", "d-robotics,rdk-x5";
+};

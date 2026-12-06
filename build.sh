@@ -56,12 +56,14 @@ usage() {
 	    opi5plus | orangepi5-plus  RK3588 Orange Pi 5 Plus (noble)
 	    rdk-x5 | rdk       D-Robotics RDK X5 (noble)
 	    robopi4 | orin-nx | jetson-orin-nx  Jetson Orin NX (noble, L4T)
+	    robopi5            A733 RoboPi5 (noble, vendor-rt)
 
 	  variant (default: all):
-	    robopi2            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
+	    robopi2            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | firmware | packages
 	    opi5plus           all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
 	    rdk-x5             desktop | kernel | ethercat | bsp-cli | base-files | packages
-	    robopi4            all | desktop | cli | kernel | bsp-cli | base-files
+	    robopi4            all | desktop | cli | kernel | nonrt-desktop | nonrt-kernel | bsp-cli | base-files
+	    robopi5            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
 
 	  kernel builds kernel debs only.
 	  ethercat builds userspace ethercat-dev for arm64 and amd64.
@@ -132,6 +134,11 @@ robopi2_bsp_cli() {
 # Userspace bundle: EtherCAT + BSP CLI, no kernel/image build.
 robopi2_packages() {
 	robopi2_ethercat && robopi2_bsp_cli
+}
+
+# Board-independent Armbian firmware deb, published to the RoboParty APT repo.
+robopi2_firmware() {
+	run_artifact firmware "${robopi2_common[@]}" "${artifact_args[@]}"
 }
 
 # ---------------------------------------------------------------- Orange Pi 5 Plus
@@ -218,6 +225,15 @@ rdk_packages() {
 # ---------------------------------------------------------------- RoboPi4 (Jetson Orin NX, L4T)
 robopi4_common=(
 	BOARD=jetson-orin-nx
+	BRANCH=l4t39-rt
+	RELEASE=noble
+	BUILD_MINIMAL=no
+	VENDOR=robo-os
+)
+
+# Non-RT fallback (same board, plain l4t39 config).
+robopi4_nonrt_common=(
+	BOARD=jetson-orin-nx
 	BRANCH=l4t39
 	RELEASE=noble
 	BUILD_MINIMAL=no
@@ -255,12 +271,73 @@ robopi4_kernel() {
 	run_kernel "${robopi4_common[@]}" "${kernel_args[@]}" INSTALL_ETHERCAT=no
 }
 
+# Non-RT fallback image and kernel debs.
+robopi4_nonrt_desktop() {
+	run_build "${robopi4_nonrt_common[@]}" "${common_args[@]}" \
+		BUILD_DESKTOP=yes \
+		DESKTOP_ENVIRONMENT=xfce \
+		DESKTOP_TIER=minimal \
+		BUILD_ROS2=yes \
+		BUILD_ROBOOS_PACKAGES=yes \
+		INSTALL_ETHERCAT=no
+}
+
+robopi4_nonrt_kernel() {
+	run_kernel "${robopi4_nonrt_common[@]}" "${kernel_args[@]}" INSTALL_ETHERCAT=no
+}
+
+# ---------------------------------------------------------------- RoboPi5 (A733, PREEMPT_RT, uses orangepizero3w board config)
+robopi5_common=(
+	BOARD=orangepizero3w
+	BRANCH=vendor-rt
+	RELEASE=noble
+	BUILD_MINIMAL=no
+	VENDOR=robo-os
+)
+
+robopi5_desktop() {
+	run_build "${robopi5_common[@]}" "${common_args[@]}" \
+		BUILD_DESKTOP=yes \
+		DESKTOP_ENVIRONMENT=xfce \
+		DESKTOP_TIER=minimal \
+		BUILD_ROS2=yes \
+		BUILD_ROBOOS_PACKAGES=yes
+}
+
+robopi5_cli() {
+	run_build "${robopi5_common[@]}" "${common_args[@]}" \
+		BUILD_DESKTOP=no \
+		BUILD_ROS2=yes \
+		BUILD_ROBOOS_PACKAGES=yes
+}
+
+robopi5_all() {
+	robopi5_desktop && robopi5_cli
+}
+
+robopi5_kernel() {
+	run_kernel "${robopi5_common[@]}" "${kernel_args[@]}"
+}
+
+robopi5_ethercat() {
+	run_artifact ethercat "${robopi5_common[@]}" "${artifact_args[@]}" INSTALL_ETHERCAT=yes
+	run_artifact ethercat "${ethercat_amd64_common[@]}" "${artifact_args[@]}" INSTALL_ETHERCAT=yes
+}
+
+robopi5_bsp_cli() {
+	run_artifact armbian-bsp-cli "${robopi5_common[@]}" "${artifact_args[@]}"
+}
+
+robopi5_packages() {
+	robopi5_ethercat && robopi5_bsp_cli
+}
+
 # ---------------------------------------------------------------- dispatch
 first="${1:-all}"
 second="${2:-all}"
 
 case "${first}" in
-	all | desktop | cli | kernel | ethercat | bsp-cli | packages)
+	all | desktop | cli | kernel | ethercat | bsp-cli | firmware | packages)
 		target="robopi2"
 		variant="${first}"
 		;;
@@ -274,6 +351,10 @@ case "${first}" in
 		;;
 	robopi4 | orin-nx | jetson-orin-nx)
 		target="robopi4"
+		variant="${second}"
+		;;
+	robopi5)
+		target="robopi5"
 		variant="${second}"
 		;;
 	-h | --help | help)
@@ -296,6 +377,7 @@ case "${target}" in
 			ethercat) robopi2_ethercat ;;
 			bsp-cli) robopi2_bsp_cli ;;
 			base-files) run_artifact armbian-base-files "${robopi2_common[@]}" "${artifact_args[@]}" ;;
+			firmware) robopi2_firmware ;;
 			packages) robopi2_packages ;;
 			*) usage; exit 2 ;;
 		esac
@@ -330,8 +412,23 @@ case "${target}" in
 			desktop) robopi4_desktop ;;
 			cli) robopi4_cli ;;
 			kernel) robopi4_kernel ;;
+			nonrt-desktop) robopi4_nonrt_desktop ;;
+			nonrt-kernel) robopi4_nonrt_kernel ;;
 			bsp-cli) robopi4_bsp_cli ;;
 			base-files) run_artifact armbian-base-files "${robopi4_common[@]}" "${artifact_args[@]}" ;;
+			*) usage; exit 2 ;;
+		esac
+		;;
+	robopi5)
+		case "${variant}" in
+			all) robopi5_all ;;
+			desktop) robopi5_desktop ;;
+			cli) robopi5_cli ;;
+			kernel) robopi5_kernel ;;
+			ethercat) robopi5_ethercat ;;
+			bsp-cli) robopi5_bsp_cli ;;
+			base-files) run_artifact armbian-base-files "${robopi5_common[@]}" "${artifact_args[@]}" ;;
+			packages) robopi5_packages ;;
 			*) usage; exit 2 ;;
 		esac
 		;;

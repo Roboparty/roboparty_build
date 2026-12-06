@@ -1,48 +1,44 @@
-# @description Installs the Broadcom `bcmdhd` WiFi driver as a DKMS module. Downloads the latest `pcie`, `sdio`, or `usb` variant `.deb` (selected by `BCMDHD_TYPE`) from the `armbian/bcmdhd-dkms` GitHub releases and builds it in the chroot. Forces `INSTALL_HEADERS=yes`; skips when `BCMDHD_TYPE` is unset or the kernel lacks working headers.
+# @description Builds the Broadcom bcmdhd SDIO driver for the Synaptics
+# SYN43711 / AP6616 module from the pinned armbian/bcmdhd-dkms source, and
+# installs it as extra kernel modules (bcmdhd_sdio + dhd_static_buf_sdio).
 
-function extension_finish_config__install_kernel_headers_for_bcmdhd_dkms() {
-
-	if [[ "${KERNEL_HAS_WORKING_HEADERS}" != "yes" ]]; then
-		display_alert "Kernel version has no working headers package" "skipping bcmdhd dkms for kernel v${KERNEL_MAJOR_MINOR}" "warn"
-		return 0
-	fi
-	declare -g INSTALL_HEADERS="yes"
-	display_alert "Forcing INSTALL_HEADERS=yes; for use with bcmdhd dkms" "${EXTENSION}" "debug"
+function extension_prepare_config__bcmdhd() {
+	fetch_from_repo "https://github.com/armbian/bcmdhd-dkms" "bcmdhd-dkms" "tag:101.10.591.52.27-11"
 }
 
-function post_install_kernel_debs__install_bcmdhd_dkms_package() {
+function artifact_kernel_version_parts__bcmdhd() {
+	artifact_version_parts["_BCMDHD"]="bcmdhd10110591"
+	artifact_version_part_order+=("0088-_BCMDHD")
+}
 
-	[[ "${INSTALL_HEADERS}" != "yes" ]] || [[ "${KERNEL_HAS_WORKING_HEADERS}" != "yes" ]] && return 0
-	[[ -z $BCMDHD_TYPE ]] && return 0
-	latest_version="$(github_latest_release_tag "armbian/bcmdhd-dkms")" || return 1
-	bcmdhd_pcie_url="https://github.com/armbian/bcmdhd-dkms/releases/download/${latest_version}/bcmdhd-pcie-dkms_${latest_version}_all.deb"
-	bcmdhd_sdio_url="https://github.com/armbian/bcmdhd-dkms/releases/download/${latest_version}/bcmdhd-sdio-dkms_${latest_version}_all.deb"
-	bcmdhd_usb_url="https://github.com/armbian/bcmdhd-dkms/releases/download/${latest_version}/bcmdhd-usb-dkms_${latest_version}_all.deb"
-	if [[ "${GITHUB_MIRROR}" == "ghproxy" ]]; then
-		ghproxy_header="https://ghfast.top/"
-		bcmdhd_pcie_url=${ghproxy_header}${bcmdhd_pcie_url}
-		bcmdhd_sdio_url=${ghproxy_header}${bcmdhd_sdio_url}
-		bcmdhd_usb_url=${ghproxy_header}${bcmdhd_usb_url}
-	fi
-	case "${BCMDHD_TYPE}" in
-		"pcie")
-			bcmdhd_dkms_file_name=bcmdhd-pcie-dkms_${latest_version}_all.deb
-			use_clean_environment="yes" chroot_sdcard "wget ${bcmdhd_pcie_url} -P /tmp"
-			;;
-		"sdio")
-			bcmdhd_dkms_file_name=bcmdhd-sdio-dkms_${latest_version}_all.deb
-			use_clean_environment="yes" chroot_sdcard "wget ${bcmdhd_sdio_url} -P /tmp"
-			;;
-		"usb")
-			bcmdhd_dkms_file_name=bcmdhd-usb-dkms_${latest_version}_all.deb
-			use_clean_environment="yes" chroot_sdcard "wget ${bcmdhd_usb_url} -P /tmp"
-			;;
-		*)
-			return 0
-			;;
-	esac
-	display_alert "Install bcmdhd packages, will build kernel module in chroot" "${EXTENSION}" "info"
-	declare -ag if_error_find_files_sdcard=("/var/lib/dkms/bcmdhd*/*/build/*.log")
-	use_clean_environment="yes" chroot_sdcard_apt_get_install /tmp/${bcmdhd_dkms_file_name}
-	use_clean_environment="yes" chroot_sdcard "rm -f /tmp/bcmdhd*.deb"
+function pre_package_kernel_image__bcmdhd() {
+	local source_root="${SRC}/cache/sources/bcmdhd-dkms/src"
+	local module_build_dir="${WORKDIR}/bcmdhd-${kernel_version_family}"
+	local module_install_dir="${tmp_kernel_install_dirs[INSTALL_MOD_PATH]}/lib/modules/${kernel_version_family}/extra/bcmdhd"
+
+	[[ -d "${source_root}" ]] || exit_with_error "BCMDHD" "Missing driver sources: ${source_root}"
+	display_alert "BCMDHD" "Building SDIO module for ${kernel_version_family}" "info"
+
+	rm -rf "${module_build_dir}"
+	install -d -m 0755 "${module_build_dir}" "${module_install_dir}"
+	cp -a "${source_root}/." "${module_build_dir}/"
+
+	# CONFIG_BCMDHD_DTS defaults to y in the source Makefile; the board DTS
+	# provides the android,bcmdhd_wlan node.
+	run_kernel_make -C "${kernel_work_dir}" "M=${module_build_dir}" \
+		CONFIG_AP6XXX=m CONFIG_BCMDHD_SDIO=y CONFIG_BCMDHD_PCIE= CONFIG_BCMDHD_USB= modules
+
+	[[ -f "${module_build_dir}/bcmdhd_sdio.ko" ]] ||
+		exit_with_error "BCMDHD" "Missing bcmdhd_sdio.ko after build"
+	[[ -f "${module_build_dir}/dhd_static_buf_sdio.ko" ]] ||
+		exit_with_error "BCMDHD" "Missing dhd_static_buf_sdio.ko after build"
+
+	local strip_bin="${KERNEL_COMPILER:-aarch64-linux-gnu-}strip"
+	run_host_command_logged "${strip_bin}" --strip-debug \
+		"${module_build_dir}/bcmdhd_sdio.ko" "${module_build_dir}/dhd_static_buf_sdio.ko"
+
+	install -m 0644 "${module_build_dir}/bcmdhd_sdio.ko" "${module_install_dir}/bcmdhd_sdio.ko"
+	install -m 0644 "${module_build_dir}/dhd_static_buf_sdio.ko" "${module_install_dir}/dhd_static_buf_sdio.ko"
+	depmod -b "${tmp_kernel_install_dirs[INSTALL_MOD_PATH]}" "${kernel_version_family}"
+	rm -rf "${module_build_dir}"
 }

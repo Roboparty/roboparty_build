@@ -1,0 +1,24 @@
+From: RoboParty Build <build@roboparty.com>
+Subject: [PATCH] drm/rockchip: dw-hdmi-qp: use hdmi->connector for attach
+
+The HDMI 2.0 scrambling patch removed the local connector variable but
+left the return statement using it. Use hdmi->connector.
+
+---
+ drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c b/drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c
+--- a/drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c
++++ b/drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip.c
+@@ -559,7 +559,7 @@
+ 
+ 	platform_set_drvdata(pdev, hdmi);
+ 
+-	return drm_connector_attach_encoder(connector, encoder);
++	return drm_connector_attach_encoder(hdmi->connector, encoder);
+ }
+ 
+ static void dw_hdmi_qp_rockchip_unbind(struct device *dev,
+-- 
+2.34.1

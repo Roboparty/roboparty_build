@@ -171,6 +171,15 @@
 		clock-names = "ref_wifi_clk";
 	};
 
+	/* AP6616/SYN43711: bcmdhd reads OOB host-wake from this node.
+	 * WL_REG_ON stays with sdio_pwrseq. */
+	bcmdhd_wlan {
+		compatible = "android,bcmdhd_wlan";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_host_wake_irq>;
+		gpio_wl_host_wake = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
+	};
+
 	gpio_keys: gpio-keys {
 		compatible = "gpio-keys";
 		autorepeat;
@@ -670,6 +679,8 @@
 	sd-uhs-sdr104;
 	status = "okay";
 
+	/* AP6256/brcmfmac node kept only for reference; bcmdhd owns the
+	 * Synaptics SDIO function. Disable it so brcmfmac cannot bind. */
 	ap6256: wifi@1 {
 		compatible = "brcm,bcm43456-fmac", "brcm,bcm4329-fmac";
 		reg = <1>;
@@ -678,6 +689,7 @@
 		interrupts = <RK_PA0 IRQ_TYPE_LEVEL_HIGH>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&wifi_host_wake_irq>;
+		status = "disabled";
 	};
 };
 

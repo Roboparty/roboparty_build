@@ -400,3 +400,17 @@ function post_family_tweaks__roboparty_xfce_wallpaper() {
 # 		fi
 # 	fi
 # }
+
+# Disable the Armbian package repository after image-late repo setup, so
+# same-name packages cannot replace the RoboParty-built kernel/DTB.
+# Keep armbian-config (configng) enabled.
+function post_repo_customize_image__roboos_disable_armbian_apt_source() {
+	local f
+	for f in "${SDCARD}"/etc/apt/sources.list.d/armbian*.sources "${SDCARD}"/etc/apt/sources.list.d/armbian*.list; do
+		[[ -f "${f}" ]] || continue
+		grep -qi "configng" "${f}" && continue
+		display_alert "${BOARD}" "Disabling Armbian APT source" "$(basename "${f}")" "info"
+		mv "${f}" "${f}.disabled"
+	done
+	return 0
+}
