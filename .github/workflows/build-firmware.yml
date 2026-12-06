@@ -1,0 +1,109 @@
+name: Publish armbian-firmware
+
+# Standalone firmware release, decoupled from the kernel matrix in
+# build-kernel.yml.  Builds the armbian-firmware deb and attaches it to a
+# rolling, pre-release GitHub release tagged `firmware`.  route_debs.py pins
+# this release via routing.yaml `repos: [{repo: Roboparty/roboparty_build,
+# tag: firmware}]`, so firmware OTA no longer waits for a full v* tag release.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly refresh, Monday 03:23 UTC.
+    - cron: '23 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'build.sh'
+      - 'lib/functions/compilation/packages/firmware-deb.sh'
+      - 'lib/functions/artifacts/artifact-firmware.sh'
+      - '.github/workflows/build-firmware.yml'
+
+env:
+  # The A100 runner can reach GitHub over SSH but not reliably over HTTPS.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: "url.git@github.com:.insteadOf"
+  GIT_CONFIG_VALUE_0: "https://github.com/"
+
+jobs:
+  firmware:
+    name: armbian-firmware deb -> rolling 'firmware' release
+    runs-on: [self-hosted, a100]
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: build-firmware-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Clean stale build mounts
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/.tmp" ]; then
+            mount | awk -v p="$GITHUB_WORKSPACE/.tmp" 'index($3, p) == 1 {print $3}' \
+              | sort -r | while IFS= read -r target; do
+                  sudo umount -l "$target" 2>/dev/null \
+                    || sudo umount -f "$target" 2>/dev/null || true
+                done
+            sudo rm -rf "$GITHUB_WORKSPACE/.tmp" 2>/dev/null || true
+          fi
+
+      - name: Fix workspace permissions
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
+      - name: Checkout latest code
+        uses: actions/checkout@v4
+        with:
+          clean: true
+          fetch-depth: 1
+
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            toolchains
+          key: armbian-userspace-${{ runner.os }}-${{ hashFiles('config/**', 'patch/**', 'extensions/**', 'lib/**', 'requirements.txt') }}
+          restore-keys: |
+            armbian-userspace-${{ runner.os }}-
+
+      - name: Clean generated directories
+        run: |
+          sudo rm -rf "$GITHUB_WORKSPACE/userpatches" "$GITHUB_WORKSPACE/output"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -o DPkg::Lock::Timeout=600
+          sudo apt-get install -o DPkg::Lock::Timeout=600 -y --no-install-recommends build-essential ca-certificates git rsync zstd
+
+      - name: Build armbian-firmware deb
+        run: ./build.sh robopi2 firmware
+
+      - name: Collect firmware DEB
+        run: |
+          mkdir -p output/release-debs
+          find output/debs -type f -name 'armbian-firmware_*.deb' -exec cp -p {} output/release-debs/ \;
+          ls -l output/release-debs
+
+      - name: Publish rolling 'firmware' release
+        env:
+          GH_REPO: Roboparty/roboparty_build
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          debs=(output/release-debs/armbian-firmware_*.deb)
+          if [ ! -f "${debs[0]:-}" ]; then
+            echo "::error::no armbian-firmware deb produced"
+            exit 1
+          fi
+
+          # Drop the previous rolling release + tag so `firmware` always points
+          # at this build.  A pre-release never becomes the repo's "latest"
+          # release, so the kernel release flow is unaffected.
+          gh release delete firmware --yes >/dev/null 2>&1 || true
+          gh api -X DELETE "repos/${GH_REPO}/git/refs/tags/firmware" >/dev/null 2>&1 || true
+
+          gh release create firmware "${debs[@]}" \
+            --target "${GITHUB_SHA}" \
+            --title "armbian-firmware" \
+            --notes "armbian-firmware built from ${GITHUB_SHA}" \
+            --prerelease
