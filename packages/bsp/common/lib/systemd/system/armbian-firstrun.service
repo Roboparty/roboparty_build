@@ -12,7 +12,7 @@ Type=simple
 RemainAfterExit=yes
 EnvironmentFile=/etc/default/armbian-firstrun
 ExecStart=/usr/lib/armbian/armbian-firstrun start
-TimeoutStartSec=2min
+TimeoutStartSec=5min
 
 [Install]
 WantedBy=multi-user.target

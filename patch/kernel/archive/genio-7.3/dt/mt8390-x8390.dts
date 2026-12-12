@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * 9Tripod X8390 / MediaTek Genio 700 (MT8390) board.
+ *
+ * Draft port from the vendor Android BSP:
+ *   aiot8390p6_64_bsp.dts (kernel-5.15, GPL-2.0+)
+ *
+ * TODO:
+ *  - Memory size: verify the board SKU (4 GiB assumed here).
+ *  - Panel: X8390 uses wy,wy070ml-dsi0 (1024x600, 4-lane).
+ *    Mainline has no driver for it; the common Startek panel is a placeholder.
+ *  - U-Boot: add an X8390 defconfig/DTS. Grinn GenioSBC-700 is the base.
+ */
+
+/dts-v1/;
+
+#include "mt8188.dtsi"
+#include "mt8390-genio-common.dtsi"
+
+/ {
+	model = "9Tripod X8390 (MediaTek Genio 700)";
+	compatible = "9tripod,x8390", "mediatek,mt8390", "mediatek,mt8188";
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0 0x40000000 0x1 0x00000000>; /* 4 GiB */
+	};
+
+	wifi_pwrseq: wifi-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_pwrseq_pins>;
+		reset-gpios = <&pio 127 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <200>;
+	};
+};
+
+/* X8390: RGMII-RXID, RTL8211F at MDIO address 1. */
+&eth {
+	phy-mode = "rgmii-rxid";
+	mediatek,tx-delay-ps = <2030>;
+};
+
+&pcie {
+	status = "disabled";
+};
+
+&pciephy {
+	status = "disabled";
+};
+
+/* X8390: WiFi/BT on SDIO (MT7663 or MT7902). */
+&mmc2 {
+	status = "okay";
+	pinctrl-names = "default", "state_uhs", "state_eint", "state_dat1";
+	pinctrl-0 = <&mmc2_default_pins>;
+	pinctrl-1 = <&mmc2_uhs_pins>;
+	pinctrl-2 = <&mmc2_eint_pins>;
+	pinctrl-3 = <&mmc2_dat1_pins>;
+	bus-width = <4>;
+	max-frequency = <200000000>;
+	cap-sd-highspeed;
+	sd-uhs-sdr104;
+	keep-power-in-suspend;
+	enable-sdio-wakeup;
+	cap-sdio-irq;
+	no-mmc;
+	no-sd;
+	non-removable;
+	vmmc-supply = <&sdio_fixed_3v3>;
+	vqmmc-supply = <&sdio_fixed_1v8>;
+	mmc-pwrseq = <&wifi_pwrseq>;
+};

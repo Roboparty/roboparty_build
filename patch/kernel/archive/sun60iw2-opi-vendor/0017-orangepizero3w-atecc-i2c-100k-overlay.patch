@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoboParty <dev@roboparty.com>
+Date: Wed, 10 Dec 2026 18:40:00 +0800
+Subject: arm64: dts: orangepizero3w: add a 100 kHz i2c-0 overlay for the ATECC
+
+The ATECC608A on i2c-0 (0x60) sleeps after ~1.3 s idle and only wakes when
+SDA is held low for tWLO >= 60 us.  The vendor DTB runs the bus at 400 kHz,
+where the wake address byte (0x00) is only 20 us long, so the part never
+wakes: i2cdetect misses it and the in-tree atmel-ecc probe fails with -22.
+
+Add an overlay that drops twi@2510000 to 100 kHz (8-bit address = 80 us) and
+list it in the overlay Makefile so the kernel package ships the .dtbo.  The
+board config enables it through DEFAULT_OVERLAYS.
+
+Signed-off-by: RoboParty <dev@roboparty.com>
+---
+ arch/arm64/boot/dts/allwinner/overlay/Makefile     | 1 +
+ .../overlay/sun60i-a733-twi0-100k.dts              | 19 +++++++++++++++++++
+ 2 files changed, 20 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/overlay/Makefile b/arch/arm64/boot/dts/allwinner/overlay/Makefile
+index 111111111111..222222222222 100644
+--- a/arch/arm64/boot/dts/allwinner/overlay/Makefile
++++ b/arch/arm64/boot/dts/allwinner/overlay/Makefile
+@@ -38,6 +38,7 @@
+ 	sun60i-a733-i2c3.dtbo \
+ 	sun60i-a733-lcd.dtbo \
+ 	sun60i-a733-opizero3w-lcd.dtbo \
++	sun60i-a733-twi0-100k.dtbo \
+ 	sun60i-a733-pwm0.dtbo \
+ 	sun60i-a733-pwm1.dtbo \
+ 	sun60i-a733-pwm2.dtbo \
+diff --git a/arch/arm64/boot/dts/allwinner/overlay/sun60i-a733-twi0-100k.dts b/arch/arm64/boot/dts/allwinner/overlay/sun60i-a733-twi0-100k.dts
+index 111111111111..222222222222 100644
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/overlay/sun60i-a733-twi0-100k.dts
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// i2c-0 runs the ATECC608A secure element (0x60) and the PCF8563 RTC (0x51).
++// The ATECC sleeps after ~1.3 s idle and only wakes when SDA is held low for
++// tWLO >= 60 us. The vendor DTB sets 400 kHz, where the wake address byte is
++// only 20 us long, so the part never wakes (i2cdetect misses it and the
++// atmel-ecc probe fails with -22). Drop the bus to 100 kHz: an 8-bit address
++// is 80 us.
++/dts-v1/;
++/plugin/;
++
++/ {
++	fragment@0 {
++		target-path = "/soc@3000000/twi@2510000";
++		__overlay__ {
++			clock-frequency = <100000>;
++		};
++	};
++};
+-- 
+Armbian

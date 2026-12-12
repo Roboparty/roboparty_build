@@ -96,8 +96,10 @@ case "$1" in
 	# update console info
 	setupcon --save
 
-	# add unique installation id to the image release file
-	sed '1s/^/IMAGE_UUID=/' /proc/sys/kernel/random/uuid >> /etc/armbian-image-release
+	# add unique installation id to the image release file, once
+	if ! grep -q '^IMAGE_UUID=' /etc/armbian-image-release; then
+		sed '1s/^/IMAGE_UUID=/' /proc/sys/kernel/random/uuid >> /etc/armbian-image-release
+	fi
 
 	# disable passing locale environment via ssh
 	sed -e '/AcceptEnv LANG/ s/^#*/#/' -i /etc/ssh/sshd_config

@@ -9,14 +9,21 @@
 # OPi U-Boot's default load addresses are cramped and break on a
 # kernel >= ~30MB. Re-layout the addresses to allow for larger kernels (i.e. BTF)
 setenv kernel_addr_r "0x41000000"   # kernel zone 0x41000000..0x48000000 (~112 MB, below BL31)
-setenv fdt_addr_r "0x4a000000"      # device tree (small), above BL31
-setenv ramdisk_addr_r "0x4b000000"  # uInitrd staging, above the FDT
-setenv load_addr "0x4d000000"       # armbianEnv + overlay scratch, above the ramdisk
+# BL31 (ATF) owns 0x48000000..0x49000000 (reserved-memory node in the DTS). U-Boot
+# relocates the initrd with lmb_alloc_base(initrd_high); the default initrd_high is
+# 0x4a000000, so an initrd larger than 16 MB starts inside BL31 and the kernel hangs
+# before the console comes up. Pin initrd_high below BL31 instead.
+setenv fdt_addr_r "0x4a000000"      # device tree, above BL31
+setenv ramdisk_addr_r "0x4b000000"  # uInitrd staging (relocated below initrd_high)
+setenv load_addr "0x4d000000"       # armbianEnv + overlay scratch, above BL31
+setenv initrd_high "0x47000000"     # relocated initrd starts at 0x47000000 - size, clear of BL31
 
 setenv overlay_error "false"
 # default values
 setenv verbosity "1"
 setenv console "both"
+setenv serialcon "ttyS0"
+setenv earlyprintk_addr "0x02500000"
 setenv bootlogo "false"
 setenv rootfstype "ext4"
 setenv docker_optimizations "on"
@@ -32,8 +39,8 @@ fi
 if test "${logo}" = "disabled"; then setenv logo "logo.nologo"; fi
 
 if test "${console}" = "display" || test "${console}" = "both"; then setenv consoleargs "console=tty1"; fi
-if test "${console}" = "serial" || test "${console}" = "both"; then setenv consoleargs "console=ttyS0,115200 ${consoleargs}"; fi
-if test "${earlycon}" = "on"; then setenv consoleargs "earlyprintk=sunxi-uart,0x02500000 initcall_debug=0 ${consoleargs}"; fi
+if test "${console}" = "serial" || test "${console}" = "both"; then setenv consoleargs "console=${serialcon},115200 ${consoleargs}"; fi
+if test "${earlycon}" = "on"; then setenv consoleargs "earlyprintk=sunxi-uart,${earlyprintk_addr} initcall_debug=0 ${consoleargs}"; fi
 
 part uuid ${devtype} ${devnum}:1 partuuid
 

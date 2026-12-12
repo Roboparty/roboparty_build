@@ -52,7 +52,10 @@ function ros2_get_packages() {
 		zip \
 		rt-tests \
 		python3-protobuf \
-		irqbalance
+		irqbalance \
+		hostapd \
+		dnsmasq-base \
+		python3-pip
 }
 
 function extension_prepare_config__100_ros2_rootfs_packages() {

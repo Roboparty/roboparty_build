@@ -1,0 +1,4 @@
+# BPU character devices: let the roboos group use the accelerator without root.
+KERNEL=="bpu", SUBSYSTEM=="misc", MODE="0660", GROUP="roboos"
+KERNEL=="bpu_core[0-9]*", SUBSYSTEM=="misc", MODE="0660", GROUP="roboos"
+KERNEL=="ion", SUBSYSTEM=="misc", MODE="0660", GROUP="roboos"

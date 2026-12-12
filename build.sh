@@ -58,6 +58,15 @@ usage() {
 	    robopi4 | orin-nx | jetson-orin-nx  Jetson Orin NX (noble, L4T)
 	    robopi5            A733 RoboPi5 (noble, vendor-rt)
 
+	  cache [status|prune|clean]  Inspect, prune, or clean build caches.
+	    status                     Sizes of cache/, output/, .tmp/ and free disk.
+	    prune [--images N] [--debs N] [--hashed N] [--yes]
+	                               Dry run by default. Keep the newest N per
+	                               board/package and remove the rest; --yes
+	                               actually deletes.
+	    clean <apt|tmp|sources|hashed|all>
+	                               Remove the selected cache directly.
+
 	  variant (default: all):
 	    robopi2            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | firmware | packages
 	    opi5plus           all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
@@ -75,6 +84,124 @@ usage() {
 
 	Backwards compatible: '$0 all|desktop|cli' builds robopi2.
 	EOF
+}
+
+# ---------------------------------------------------------------- cache
+CACHE_DIR="${SCRIPT_DIR}/cache"
+OUTPUT_DIR="${SCRIPT_DIR}/output"
+TMP_DIR="${SCRIPT_DIR}/.tmp"
+BUILD_LOCK="${SCRIPT_DIR}/.build.lock"
+
+# Serialize builds. Two concurrent builds share the APT cache and the kernel
+# worktree; the second one fails on apt/dpkg locks.
+acquire_build_lock() {
+	exec 9>"${BUILD_LOCK}" || exit 1
+	if ! flock -n 9; then
+		echo "Another build is running (${BUILD_LOCK})." >&2
+		exit 3
+	fi
+}
+
+cache_status() {
+	echo "== cache  ${CACHE_DIR}"
+	du -sh "${CACHE_DIR}"/* 2>/dev/null | sort -h || true
+	echo "== output ${OUTPUT_DIR}"
+	du -sh "${OUTPUT_DIR}"/* 2>/dev/null | sort -h || true
+	echo "== temp   ${TMP_DIR}"
+	du -sh "${TMP_DIR}"/* 2>/dev/null | sort -h || true
+	echo "== disk"
+	df -h "${SCRIPT_DIR}" | tail -1
+}
+
+cache_prune() {
+	local keep_images=2 keep_debs=3 keep_hashed=2 dry_run=yes
+	while [[ $# -gt 0 ]]; do
+		case "$1" in
+			--images) keep_images="$2"; shift 2 ;;
+			--debs) keep_debs="$2"; shift 2 ;;
+			--hashed) keep_hashed="$2"; shift 2 ;;
+			--yes) dry_run=no; shift ;;
+			--dry-run) dry_run=yes; shift ;;
+			*) echo "unknown prune option: $1" >&2; return 2 ;;
+		esac
+	done
+
+	local path board
+	for board in $(ls -1 "${OUTPUT_DIR}"/images/*.img 2>/dev/null |
+		sed -e 's|.*/||' -e 's|^[^_]*_[^_]*_||' -e 's|_.*||' | sort -u); do
+		local -a images=()
+		mapfile -t images < <(ls -t "${OUTPUT_DIR}"/images/*"_${board}"_*.img 2>/dev/null)
+		local i
+		for ((i = keep_images; i < ${#images[@]}; i++)); do
+			path="${images[i]}"
+			if [[ "${dry_run}" == "yes" ]]; then
+				echo "would remove: ${path}"
+			else
+				echo "removing: ${path}"
+				rm -f -- "${path}" "${path}".sha "${path}".txt "${path}".packages.txt
+			fi
+		done
+	done
+
+	# Debs: keep the newest N per package name.
+	local -A seen=()
+	local deb pkg name
+	mapfile -t debs < <(ls -t "${OUTPUT_DIR}"/debs/*.deb 2>/dev/null)
+	for deb in "${debs[@]}"; do
+		name=$(basename "${deb}")
+		pkg="${name%%_*}"
+		local count="${seen[${pkg}]:-0}"
+		if ((count >= keep_debs)); then
+			if [[ "${dry_run}" == "yes" ]]; then
+				echo "would remove: ${deb}"
+			else
+				echo "removing: ${deb}"
+				rm -f -- "${deb}"
+			fi
+		else
+			seen[${pkg}]=$((count + 1))
+		fi
+	done
+
+	# Hashed packaging tarballs.
+	local tarf
+	for tarf in $(ls -t "${OUTPUT_DIR}"/packages-hashed/*.tar 2>/dev/null |
+		tail -n +$((keep_hashed + 1))); do
+		if [[ "${dry_run}" == "yes" ]]; then
+			echo "would remove: ${tarf}"
+		else
+			echo "removing: ${tarf}"
+			rm -f -- "${tarf}"
+		fi
+	done
+}
+
+cache_clean() {
+	case "${1:-}" in
+		apt) rm -rf -- "${CACHE_DIR}/aptcache" ;;
+		tmp) rm -rf -- "${TMP_DIR:?}"/* ;;
+		sources) rm -rf -- "${CACHE_DIR:?}/sources"/* ;;
+		hashed) rm -rf -- "${OUTPUT_DIR}/packages-hashed"/* ;;
+		all)
+			rm -rf -- "${CACHE_DIR}/aptcache" "${TMP_DIR:?}"/* "${CACHE_DIR:?}/sources"/* "${OUTPUT_DIR}/packages-hashed"/*
+			;;
+		*)
+			echo "usage: $0 cache clean <apt|tmp|sources|hashed|all>" >&2
+			return 2
+			;;
+	esac
+}
+
+cache_cli() {
+	case "${1:-status}" in
+		status) cache_status ;;
+		prune) shift; cache_prune "$@" ;;
+		clean) shift; cache_clean "$@" ;;
+		*)
+			echo "usage: $0 cache <status|prune|clean>" >&2
+			return 2
+			;;
+	esac
 }
 
 run_build() {
@@ -336,6 +463,12 @@ robopi5_packages() {
 first="${1:-all}"
 second="${2:-all}"
 
+if [[ "${first}" == "cache" ]]; then
+	shift || true
+	cache_cli "$@"
+	exit $?
+fi
+
 case "${first}" in
 	all | desktop | cli | kernel | ethercat | bsp-cli | firmware | packages)
 		target="robopi2"
@@ -366,6 +499,8 @@ case "${first}" in
 		exit 2
 		;;
 esac
+
+acquire_build_lock
 
 case "${target}" in
 	robopi2)

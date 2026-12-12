@@ -23,6 +23,15 @@ function pre_package_kernel_image__bcmdhd() {
 	install -d -m 0755 "${module_build_dir}" "${module_install_dir}"
 	cp -a "${source_root}/." "${module_build_dir}/"
 
+	# Build the static wlan1 AP interface so wlan0 keeps its STA link while
+	# hostapd runs on wlan1. A dynamic __ap interface crashes this firmware.
+	if [[ "${BCMDHD_STATIC_IF:-no}" == "yes" ]]; then
+		display_alert "BCMDHD" "Enabling static wlan1 AP interface" "info"
+		patch -p1 -d "${module_build_dir}" \
+			< "${SRC}/extensions/bcmdhd/0001-wl-static-if.patch" ||
+			exit_with_error "BCMDHD" "Failed to apply static interface patch"
+	fi
+
 	# CONFIG_BCMDHD_DTS defaults to y in the source Makefile; the board DTS
 	# provides the android,bcmdhd_wlan node.
 	run_kernel_make -C "${kernel_work_dir}" "M=${module_build_dir}" \
