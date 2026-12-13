@@ -112,7 +112,12 @@ function standard_artifact_reversion_for_deployment_one_deb() {
 
 	# Replace "Version: " field with our own
 	sed -e "s/^Version: .*/Version: ${artifact_final_version_reversioned}/" "${control_file}" > "${control_file_new}"
-	echo "Armbian-Original-Hash: ${artifact_version}" >> "${control_file_new}" # non-standard field.
+	# Only add the field when absent: a deb that was already re-versioned (e.g. the
+	# armbian-firmware published to apt.roboparty.com by the RoboParty CI) carries it
+	# already, and dpkg refuses duplicate user-defined fields.
+	if ! grep -q "^Armbian-Original-Hash:" "${control_file_new}"; then
+		echo "Armbian-Original-Hash: ${artifact_version}" >> "${control_file_new}" # non-standard field.
+	fi
 
 	for one_reversion_function_name in "${@}"; do
 		display_alert "reversioning" "call custom function: '${one_reversion_function_name}'" "debug"
