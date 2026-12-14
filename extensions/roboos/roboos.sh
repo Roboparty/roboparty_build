@@ -134,23 +134,10 @@ function post_customize_image__install_roboparty() {
 			-o Dpkg::Options::=--force-overwrite install hobot-wifi
 	fi
 	if [[ "${BOARD}" == "orangepizero3w" ]]; then
-		# Head application (deb/roboparty_realtime -> roboparty-headapp).
-		# Prefer the published package (routing.yaml pulls it into common); fall
-		# back to the locally built deb so image builds also work before the apt
-		# sync catches up. headapp needs roboparty-rp-head >= 0.2.4, which the
-		# same sync publishes.
-		if ! chroot_sdcard_apt_get_install roboparty-headapp; then
-			display_alert "RoboParty APT" \
-				"roboparty-headapp not published yet; installing the local deb" "wrn"
-			local headapp_deb="${SRC}/../../deb/roboparty-headapp_0.4.2_all.deb"
-			local rphead_deb="${SRC}/../../deb/roboparty-rp-head_0.2.4-1_arm64.deb"
-			[[ -f "${headapp_deb}" ]] || exit_with_error "head application deb missing" "${headapp_deb}"
-			[[ -f "${rphead_deb}" ]] || exit_with_error "rp-head deb missing" "${rphead_deb}"
-			install -m 0644 "${headapp_deb}" "${SDCARD}/tmp/roboparty-headapp.deb"
-			install -m 0644 "${rphead_deb}" "${SDCARD}/tmp/roboparty-rp-head.deb"
-			chroot_sdcard_apt_get_install /tmp/roboparty-rp-head.deb /tmp/roboparty-headapp.deb
-			rm -f "${SDCARD}/tmp/roboparty-headapp.deb" "${SDCARD}/tmp/roboparty-rp-head.deb"
-		fi
+		# Head application (deb/roboparty_realtime -> roboparty-headapp). Published
+		# in APT (common suite, Architecture: all, shared by arm64 and amd64) and
+		# it pulls roboparty-rp-head >= 0.2.4 from the same repository.
+		chroot_sdcard_apt_get_install roboparty-headapp
 	fi
 
 	# Write the list of packages this image gained into the rootfs.
