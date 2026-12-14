@@ -134,16 +134,10 @@ function post_customize_image__install_roboparty() {
 			-o Dpkg::Options::=--force-overwrite install hobot-wifi
 	fi
 	if [[ "${BOARD}" == "orangepizero3w" ]]; then
-		# Head application (deb/roboparty_realtime -> roboparty-headapp).
-		# TEMPORARY: install the locally built+verified deb while the APT copy
-		# catches up (0.4.4 there had duplicated unit files and failed to unpack).
-		# Dependencies (roboparty-rp-head 0.2.5, nodejs, ffmpeg...) still come
-		# from APT, so the whole chain is resolved by apt.
-		local headapp_deb="${SRC}/../../deb/roboparty-headapp_0.4.5_all.deb"
-		[[ -f "${headapp_deb}" ]] || exit_with_error "head application deb missing" "${headapp_deb}"
-		install -m 0644 "${headapp_deb}" "${SDCARD}/tmp/roboparty-headapp.deb"
-		chroot_sdcard_apt_get_install /tmp/roboparty-headapp.deb
-		rm -f "${SDCARD}/tmp/roboparty-headapp.deb"
+		# Head application (deb/roboparty_realtime -> roboparty-headapp), published
+		# in APT (common suite, Architecture: all). Pulls roboparty-rp-head from
+		# the same repository; units are enabled by the package postinst.
+		chroot_sdcard_apt_get_install roboparty-headapp
 	fi
 
 	# Write the list of packages this image gained into the rootfs.
