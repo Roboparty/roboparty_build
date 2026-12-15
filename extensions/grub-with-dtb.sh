@@ -38,6 +38,7 @@ function post_family_tweaks_bsp__add_grub_with_dtb_config_file() {
 	cat <<- EOD > "${destination}"/etc/armbian-grub-with-dtb
 		BOOT_FDT_FILE="${BOOT_FDT_FILE:-"${GRUB_FDT_FILE}"}"
 		OVERLAY_PREFIX="${OVERLAY_PREFIX}"
+		GRUB_WITH_DTB_DEPLOY="${GRUB_WITH_DTB_DEPLOY:-yes}"
 	EOD
 }
 
@@ -57,12 +58,17 @@ function post_family_tweaks_bsp__add_grub_with_dtb_kernel_hook() {
 			exit 0
 		fi
 
-		declare BOOT_FDT_FILE OVERLAY_PREFIX
+		declare BOOT_FDT_FILE OVERLAY_PREFIX GRUB_WITH_DTB_DEPLOY
 		# shellcheck source=/dev/null
 		source /etc/armbian-grub-with-dtb
 		exec 9< /etc/armbian-grub-with-dtb
 		flock 9
 		declare target_dtb_file="/boot/armbian-dtb-${kversion}"
+		if [[ "${GRUB_WITH_DTB_DEPLOY:-yes}" != "yes" ]]; then
+			echo "Armbian: GRUB_WITH_DTB_DEPLOY=${GRUB_WITH_DTB_DEPLOY}; not deploying ${target_dtb_file} (firmware DTB is used)" >&2
+			rm -f "${target_dtb_file}"
+			exit 0
+		fi
 		declare source_dtb_file="/usr/lib/linux-image-${kversion}/${BOOT_FDT_FILE}"
 		declare overlay_dir="/usr/lib/linux-image-${kversion}/${BOOT_FDT_FILE%%/*}/overlay"
 		declare tmp_dtb_file="${target_dtb_file}.tmp"
@@ -234,7 +240,9 @@ function grub_late_config__check_dtb_in_grub_cfg() {
 		run_host_command_logged ls -la --color=always "${MOUNT}"/boot
 	fi
 
-	if ! grep -q 'devicetree' "${MOUNT}/boot/grub/grub.cfg"; then
+	if [[ "${GRUB_WITH_DTB_DEPLOY:-yes}" != "yes" ]]; then
+		display_alert "Extension: ${EXTENSION}: GRUB DTB deploy disabled" "using firmware DTB; RELEASE=${RELEASE}" "info"
+	elif ! grep -q 'devicetree' "${MOUNT}/boot/grub/grub.cfg"; then
 		display_alert "Extension: ${EXTENSION}: Sanity check failed" "GRUB DTB not found in grub.cfg; RELEASE=${RELEASE}" "warn"
 	else
 		display_alert "Extension: ${EXTENSION}: Sanity check passed" "GRUB DTB found in grub.cfg; RELEASE=${RELEASE}" "info"

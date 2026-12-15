@@ -1,0 +1,59 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	/* PM7250B Type-C / VBUS for the vendor base DTB. */
+	fragment@0 {
+		target-path = "/soc@0/spmi@c440000/pmic@8";
+		__overlay__ {
+			usb-vbus-regulator@1100 {
+				compatible = "qcom,pm7250b-vbus-reg", "qcom,pm8150b-vbus-reg";
+				reg = <0x1100>;
+				status = "okay";
+			};
+
+			typec@1500 {
+				compatible = "qcom,pm7250b-typec", "qcom,pm8150b-typec";
+				reg = <0x1500>, <0x1700>;
+				/* PM7250B_SID is 8 on QCS6490. */
+				interrupts = <8 0x15 0x00 1>, <8 0x15 0x01 3>,
+					     <8 0x15 0x02 1>, <8 0x15 0x03 3>,
+					     <8 0x15 0x04 1>, <8 0x15 0x05 1>,
+					     <8 0x15 0x06 3>, <8 0x15 0x07 1>,
+					     <8 0x17 0x00 1>, <8 0x17 0x01 1>,
+					     <8 0x17 0x02 1>, <8 0x17 0x03 1>,
+					     <8 0x17 0x04 1>, <8 0x17 0x05 1>,
+					     <8 0x17 0x06 1>, <8 0x17 0x07 1>;
+				interrupt-names = "or-rid-detect-change",
+						  "vpd-detect",
+						  "cc-state-change",
+						  "vconn-oc",
+						  "vbus-change",
+						  "attach-detach",
+						  "legacy-cable-detect",
+						  "try-snk-src-detect",
+						  "sig-tx",
+						  "sig-rx",
+						  "msg-tx",
+						  "msg-rx",
+						  "msg-tx-failed",
+						  "msg-tx-discarded",
+						  "msg-rx-discarded",
+						  "fr-swap";
+				status = "okay";
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			regulator-vph-pwr {
+				compatible = "regulator-fixed";
+				regulator-name = "vph_pwr";
+				regulator-min-microvolt = <3700000>;
+				regulator-max-microvolt = <3700000>;
+			};
+		};
+	};
+};

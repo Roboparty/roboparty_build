@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2025 Thundercomm, Inc. All rights reserved.
+ */
+/dts-v1/;
+/plugin/;
+
+&soc {
+	geniqup@9c0000 {
+		i2c@984000 {
+			status = "okay";
+		}; // i2c1
+
+		i2c@98c000 {
+			status = "disabled";
+		}; // i2c3
+
+		i2c@988000 {
+			status = "disabled";
+		}; // i2c2
+
+		spi@988000 {
+			status = "disabled";
+			spidev@0 {
+				compatible = "qcom,spidev";
+				spi-max-frequency = <50000000>;
+				reg = <0>;
+			};
+		}; // spi2
+
+		serial@988000 {
+			status = "okay";
+		}; // uart2
+
+		i2c@998000 {
+			status = "disabled";
+		}; // i2c6
+
+		spi@998000 {
+			status = "disabled";
+			spidev@0 {
+				compatible = "qcom,spidev";
+				spi-max-frequency = <50000000>;
+				reg = <0>;
+			};
+		}; // spi6
+
+		serial@994000 {
+			status = "okay";
+		}; // uart5
+
+		serial@998000 {
+			status = "disabled";
+		}; // uart6
+	};
+
+	geniqup@ac0000 {
+		i2c@a84000 {
+			lt,lt9611@39 {
+				config-mode = "edidAdaptiveResolution";
+			};
+		}; // i2c8
+
+		i2c@a80000 {
+			status = "disabled";
+		};// i2c8
+
+		spi@a80000 {
+			status = "disabled";
+			spidev@0 {
+				compatible = "qcom,spidev";
+				spi-max-frequency = <50000000>;
+				reg = <0>;
+			};
+		};// spi8
+
+		serial@a80000 {
+			status = "disabled";
+		};// uart8
+
+		i2c@a90000 {
+			status = "disabled";
+		}; // i2c12
+
+		spi@a90000 {
+			status = "okay";
+			spidev@0 {
+				compatible = "qcom,spidev";
+				spi-max-frequency = <50000000>;
+				reg = <0>;
+			};
+		}; // spi12
+
+		serial@a90000 {
+			status = "disabled";
+		}; // uart12
+	};
+};
+
+/ {
+	sound {
+		pinctrl-0 = <&mi2s0_data0_sleep>, <&mi2s0_data1_sleep>, <&mi2s0_mclk>,
+					<&mi2s0_sclk_sleep>, <&mi2s0_ws_sleep>,
+					<&lpass_ext_mas_clk1_a_sleep>, <&lpass_qua_mi2s_sclk_sleep>,
+					<&lpass_qua_mi2s_ws_sleep>, <&lpass_qua_mi2s_data0_sleep>,
+					<&lpass_qua_mi2s_data1_sleep>, <&lpass_qua_mi2s_data2_sleep>,
+					<&lpass_qua_mi2s_data3_sleep>, <&lpass_lpi_i2s1_clk_sleep>,
+					<&lpass_lpi_i2s1_ws_sleep>, <&lpass_lpi_i2s1_data0_sleep>,
+					<&lpass_lpi_i2s1_data1_sleep>, <&mi2s2_sclk_sleep>,
+					<&mi2s2_ws_sleep>, <&mi2s2_data0_sleep>, <&mi2s2_data1_sleep>,
+					<&mi2s2_mclk>;
+		pinctrl-1 = <&mi2s0_data0>, <&mi2s0_data1>, <&mi2s0_mclk>,
+					<&mi2s0_sclk>, <&mi2s0_ws>,
+					<&lpass_ext_mas_clk1_a>, <&lpass_qua_mi2s_sclk>,
+					<&lpass_qua_mi2s_ws>, <&lpass_qua_mi2s_data0>,
+					<&lpass_qua_mi2s_data1>, <&lpass_qua_mi2s_data2>,
+					<&lpass_qua_mi2s_data3>, <&lpass_lpi_i2s1_clk>,
+					<&lpass_lpi_i2s1_ws>, <&lpass_lpi_i2s1_data0>,
+					<&lpass_lpi_i2s1_data1>, <&mi2s2_sclk>,
+					<&mi2s2_ws>, <&mi2s2_data0>, <&mi2s2_data1>, <&mi2s2_mclk>;
+		pinctrl-2 = <&mi2s0_data0_sleep>, <&mi2s0_data1_sleep>, <&mi2s0_mclk>,
+					<&mi2s0_sclk_sleep>, <&mi2s0_ws_sleep>,
+					<&lpass_ext_mas_clk1_a_sleep>, <&lpass_qua_mi2s_sclk_sleep>,
+					<&lpass_qua_mi2s_ws_sleep>, <&lpass_qua_mi2s_data0_sleep>,
+					<&lpass_qua_mi2s_data1_sleep>, <&lpass_qua_mi2s_data2_sleep>,
+					<&lpass_qua_mi2s_data3_sleep>, <&lpass_lpi_i2s1_clk_sleep>,
+					<&lpass_lpi_i2s1_ws_sleep>, <&lpass_lpi_i2s1_data0_sleep>,
+					<&lpass_lpi_i2s1_data1_sleep>, <&mi2s2_sclk_sleep>,
+					<&mi2s2_ws_sleep>, <&mi2s2_data0_sleep>, <&mi2s2_data1_sleep>,
+					<&mi2s2_mclk>;
+	};
+};
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			chosen {
+			stdout-path = "serial0:115200n8";
+			bootargs = "root=/dev/disk/by-partlabel/system rw rootwait console=ttyMSM0,115200n8 earlycon pcie_pme=nomsi kernel.sched_pelt_multiplier=4 rcupdate.rcu_expedited=1 rcu_nocbs=0-7 kpti=off kasan=off kasan.stacktrace=off no-steal-acc  swiotlb=128 mitigations=auto net.ifnames=0";
+			};
+		};
+	};
+};
+
+/ {
+	/* PM7250B Type-C / VBUS: missing from the vendor base DTB. */
+	fragment@1 {
+		target-path = "/soc@0/spmi@c440000/pmic@8";
+		__overlay__ {
+			usb-vbus-regulator@1100 {
+				compatible = "qcom,pm7250b-vbus-reg", "qcom,pm8150b-vbus-reg";
+				reg = <0x1100>;
+				status = "okay";
+			};
+
+			typec@1500 {
+				compatible = "qcom,pm7250b-typec", "qcom,pm8150b-typec";
+				reg = <0x1500>, <0x1700>;
+				/* PM7250B_SID is 8 on QCS6490. */
+				interrupts = <8 0x15 0x00 1>, <8 0x15 0x01 3>,
+					     <8 0x15 0x02 1>, <8 0x15 0x03 3>,
+					     <8 0x15 0x04 1>, <8 0x15 0x05 1>,
+					     <8 0x15 0x06 3>, <8 0x15 0x07 1>,
+					     <8 0x17 0x00 1>, <8 0x17 0x01 1>,
+					     <8 0x17 0x02 1>, <8 0x17 0x03 1>,
+					     <8 0x17 0x04 1>, <8 0x17 0x05 1>,
+					     <8 0x17 0x06 1>, <8 0x17 0x07 1>;
+				interrupt-names = "or-rid-detect-change",
+						  "vpd-detect",
+						  "cc-state-change",
+						  "vconn-oc",
+						  "vbus-change",
+						  "attach-detach",
+						  "legacy-cable-detect",
+						  "try-snk-src-detect",
+						  "sig-tx",
+						  "sig-rx",
+						  "msg-tx",
+						  "msg-rx",
+						  "msg-tx-failed",
+						  "msg-tx-discarded",
+						  "msg-rx-discarded",
+						  "fr-swap";
+				status = "okay";
+			};
+		};
+	};
+
+	/* Root supply referenced by the USB/PCIe regulators. */
+	fragment@2 {
+		target-path = "/";
+		__overlay__ {
+			regulator-vph-pwr {
+				compatible = "regulator-fixed";
+				regulator-name = "vph_pwr";
+				regulator-min-microvolt = <3700000>;
+				regulator-max-microvolt = <3700000>;
+			};
+		};
+	};
+};

@@ -1,0 +1,14 @@
+--- a/arch/arm64/boot/dts/qcom/qcs6490-thundercomm-rubikpi3.dts	2026-12-14 16:17:18.560832474 +0800
++++ b/arch/arm64/boot/dts/qcom/qcs6490-thundercomm-rubikpi3.dts	2026-12-14 16:17:18.560832474 +0800
+@@ -1416,3 +1416,11 @@
+ 		bias-disable;
+ 	};
+ };
++
++&pm7250b_typec {
++	status = "okay";
++};
++
++&pm7250b_vbus {
++	status = "okay";
++};
