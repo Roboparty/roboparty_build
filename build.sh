@@ -6,16 +6,16 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 # Options shared by every target.
-# GITHUB/GHCR mirrors are disabled: ghfast.top and ghcr.nju.edu.cn hang from
-# this network, so use github.com/ghcr.io directly. OCI artifact caching is
-# disabled for the same reason. Use REGIONAL_MIRROR=china for git/apt/mainline
-# mirrors (kernel source uses the tuna mirror).
+# GitHub uses direct github.com (ghfast.top is unreachable). GHCR uses the
+# dockerproxy mirror: ghcr.nju.edu.cn hangs, and direct ghcr.io is slow/flaky
+# from some build hosts. OCI artifact caching stays disabled. Use
+# REGIONAL_MIRROR=china for git/apt/mainline mirrors (kernel source uses tuna).
 common_args=(
 	CUSTOM_UBUNTU_MIRROR_PORTS=repo.huaweicloud.com/ubuntu-ports/
 	REGIONAL_MIRROR=china
 	KERNEL_CONFIGURE=no
 	PACKAGE_LIST_RM=armbian-zsh
-	GHCR_MIRROR=none
+	GHCR_MIRROR=dockerproxy
 	PREFER_DOCKER=no
 	GITHUB_MIRROR=none
 	OCI_TARGET_BASE=disabled://
@@ -30,7 +30,7 @@ common_args=(
 kernel_args=(
 	KERNEL_CONFIGURE=no
 	REGIONAL_MIRROR=china
-	GHCR_MIRROR=none
+	GHCR_MIRROR=dockerproxy
 	PREFER_DOCKER=no
 	GITHUB_MIRROR=none
 	OCI_TARGET_BASE=disabled://
@@ -40,7 +40,7 @@ kernel_args=(
 # Options shared by userspace-only artifact builds (no kernel/image compile).
 artifact_args=(
 	REGIONAL_MIRROR=china
-	GHCR_MIRROR=none
+	GHCR_MIRROR=dockerproxy
 	PREFER_DOCKER=no
 	GITHUB_MIRROR=none
 	OCI_TARGET_BASE=disabled://
