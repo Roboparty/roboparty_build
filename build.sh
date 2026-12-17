@@ -6,16 +6,19 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 # Options shared by every target.
-# GHCR_MIRROR=nju pulls build-cache artifacts from ghcr.nju.edu.cn instead of
-# the slow ghcr.io (see main-config.sh:294). A cache miss falls back to a local
-# build, so it never blocks on ghcr.io. Use REGIONAL_MIRROR=china to also switch
-# the git/apt/mainline mirrors.
+# GITHUB/GHCR mirrors are disabled: ghfast.top and ghcr.nju.edu.cn hang from
+# this network, so use github.com/ghcr.io directly. OCI artifact caching is
+# disabled for the same reason. Use REGIONAL_MIRROR=china for git/apt/mainline
+# mirrors (kernel source uses the tuna mirror).
 common_args=(
 	CUSTOM_UBUNTU_MIRROR_PORTS=repo.huaweicloud.com/ubuntu-ports/
 	REGIONAL_MIRROR=china
 	KERNEL_CONFIGURE=no
 	PACKAGE_LIST_RM=armbian-zsh
-	GHCR_MIRROR=nju
+	GHCR_MIRROR=none
+	PREFER_DOCKER=no
+	GITHUB_MIRROR=none
+	OCI_TARGET_BASE=disabled://
 	# Armbian excludes /home/* when assembling the image; keep the
 	# customize-image-created user home (e.g. /home/robo) instead.
 	INCLUDE_HOME_DIR=yes
@@ -27,16 +30,20 @@ common_args=(
 kernel_args=(
 	KERNEL_CONFIGURE=no
 	REGIONAL_MIRROR=china
-	GHCR_MIRROR=nju
+	GHCR_MIRROR=none
 	PREFER_DOCKER=no
+	GITHUB_MIRROR=none
+	OCI_TARGET_BASE=disabled://
 	INSTALL_ETHERCAT=yes
 )
 
 # Options shared by userspace-only artifact builds (no kernel/image compile).
 artifact_args=(
 	REGIONAL_MIRROR=china
-	GHCR_MIRROR=nju
+	GHCR_MIRROR=none
 	PREFER_DOCKER=no
+	GITHUB_MIRROR=none
+	OCI_TARGET_BASE=disabled://
 )
 
 # amd64 build uses the UEFI x86 board only to select ARCH=amd64.
@@ -55,8 +62,8 @@ usage() {
 	    robopi2            RK3588 RoboPi2 (noble)
 	    opi5plus | orangepi5-plus  RK3588 Orange Pi 5 Plus (noble)
 	    rdk-x5 | rdk       D-Robotics RDK X5 (noble)
-	    robopi4 | orin-nx | jetson-orin-nx  Jetson Orin NX (noble, L4T)
-	    robopi5            A733 RoboPi5 (noble, vendor-rt)
+	    orin-nx            Jetson Orin NX (noble, L4T)
+	    orangepizero3w     A733 (noble, vendor-rt)
 
 	  cache [status|prune|clean]  Inspect, prune, or clean build caches.
 	    status                     Sizes of cache/, output/, .tmp/ and free disk.
@@ -71,8 +78,8 @@ usage() {
 	    robopi2            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | firmware | packages
 	    opi5plus           all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
 	    rdk-x5             desktop | kernel | ethercat | bsp-cli | base-files | packages
-	    robopi4            all | desktop | cli | kernel | nonrt-desktop | nonrt-kernel | bsp-cli | base-files
-	    robopi5            all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
+	    orin-nx            all | desktop | cli | kernel | nonrt-desktop | nonrt-kernel | bsp-cli | base-files
+	    orangepizero3w     all | desktop | cli | kernel | ethercat | bsp-cli | base-files | packages
 
 	  kernel builds kernel debs only.
 	  ethercat builds userspace ethercat-dev for arm64 and amd64.
@@ -80,7 +87,7 @@ usage() {
 	  base-files builds armbian-base-files (board-independent).
 	  packages builds ethercat + bsp-cli, no kernel/image.
 	  rdk-x5 uses vendor-rt for all variants.
-	  robopi4 builds images, kernel debs and bsp-cli; L4T handles flashing.
+	  orin-nx builds images, kernel debs and bsp-cli; L4T handles flashing.
 
 	Backwards compatible: '$0 all|desktop|cli' builds robopi2.
 	EOF
@@ -486,7 +493,7 @@ case "${first}" in
 		target="robopi4"
 		variant="${second}"
 		;;
-	robopi5)
+	robopi5 | orangepizero3w)
 		target="robopi5"
 		variant="${second}"
 		;;
