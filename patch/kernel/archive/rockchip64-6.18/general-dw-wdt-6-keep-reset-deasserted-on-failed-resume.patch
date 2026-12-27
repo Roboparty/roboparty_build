@@ -15,16 +15,20 @@ Deassert the reset before enabling the clocks, so every exit from
 resume leaves the line deasserted, which is the state the devres
 release and dw_wdt_suspend() expect.
 
+Rebased for 6.18.71: upstream holds the reset across suspend and
+cleans up the resume error paths itself, so patches 4, 5 and 7 of this
+series are dropped.
+
 Assisted-by: Claude:claude-fable-5.1
 ---
- drivers/watchdog/dw_wdt.c | 14 ++++++----
+ drivers/watchdog/dw_wdt.c | 14 ++++++------
  1 file changed, 8 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/watchdog/dw_wdt.c b/drivers/watchdog/dw_wdt.c
 index 111111111111..222222222222 100644
 --- a/drivers/watchdog/dw_wdt.c
 +++ b/drivers/watchdog/dw_wdt.c
-@@ -395,6 +395,14 @@ static int dw_wdt_resume(struct device *dev)
+@@ -414,6 +414,14 @@ static int dw_wdt_resume(struct device *dev)
  	struct dw_wdt *dw_wdt = dev_get_drvdata(dev);
  	int err;
  
@@ -39,7 +43,7 @@ index 111111111111..222222222222 100644
  	err = clk_prepare_enable(dw_wdt->clk);
  	if (err)
  		return err;
-@@ -403,10 +411,6 @@ static int dw_wdt_resume(struct device *dev)
+@@ -422,10 +430,6 @@ static int dw_wdt_resume(struct device *dev)
  	if (err)
  		goto unprepare_clk;
  
@@ -50,7 +54,7 @@ index 111111111111..222222222222 100644
  	writel(dw_wdt->timeout, dw_wdt->regs + WDOG_TIMEOUT_RANGE_REG_OFFSET);
  	writel(dw_wdt->control, dw_wdt->regs + WDOG_CONTROL_REG_OFFSET);
  
-@@ -414,8 +418,6 @@ static int dw_wdt_resume(struct device *dev)
+@@ -439,8 +443,6 @@ static int dw_wdt_resume(struct device *dev)
  
  	return 0;
  
@@ -61,4 +65,3 @@ index 111111111111..222222222222 100644
  
 -- 
 Armbian
-
